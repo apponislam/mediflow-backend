@@ -6,6 +6,7 @@ import ApiError from "../../../errors/ApiError";
 import type { AuthUser } from "../../../types/global";
 import { sendAppointmentConfirmedEmail } from "../../../utils/emailTemplates";
 import prisma from "../../lib/prisma";
+import { ensureBranchAccess } from "../../lib/branchAccess";
 import { auditLogServices } from "../auditLog/auditLog.services";
 import { appointmentValidation } from "./appointment.validation";
 
@@ -223,6 +224,7 @@ const getAppointmentById = async (id: string, actor: AuthUser) => {
     if (actor.role === "DOCTOR" && appointment.doctor.userId !== actor.id) {
         throw new ApiError(httpStatus.FORBIDDEN, "You are not authorized to view this appointment.");
     }
+    ensureBranchAccess(actor, appointment.branchId);
 
     return appointment;
 };
@@ -351,6 +353,7 @@ const checkInAppointment = async (id: string, data: CheckInInput, actor: AuthUse
     });
 
     if (!existing) throw new ApiError(httpStatus.NOT_FOUND, "Appointment not found.");
+    ensureBranchAccess(actor, existing.branchId);
     if (existing.queueEntry) throw new ApiError(httpStatus.CONFLICT, "Patient is already checked into the queue.");
     if (!["PENDING", "CONFIRMED"].includes(existing.status)) {
         throw new ApiError(httpStatus.CONFLICT, `Cannot check in an appointment with status ${existing.status}.`);

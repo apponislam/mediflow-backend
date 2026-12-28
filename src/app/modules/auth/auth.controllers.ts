@@ -6,10 +6,14 @@ import sendResponse from "../../../utils/sendResponse";
 import config from "../../config";
 import { authServices } from "./auth.services";
 
-const REFRESH_COOKIE_OPTIONS = {
+const COOKIE_BASE_OPTIONS = {
     httpOnly: true,
     secure: config.node_env === "production",
-    sameSite: "lax" as const,
+    sameSite: (config.node_env === "production" ? "none" : "lax") as "none" | "lax",
+};
+
+const REFRESH_COOKIE_OPTIONS = {
+    ...COOKIE_BASE_OPTIONS,
     maxAge: 30 * 24 * 60 * 60 * 1000,
 };
 
@@ -83,12 +87,11 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
     });
 });
 
-const logout = catchAsync(async (_req: Request, res: Response) => {
-    res.clearCookie("refreshToken", {
-        httpOnly: true,
-        secure: config.node_env === "production",
-        sameSite: "lax",
-    });
+const logout = catchAsync(async (req: Request, res: Response) => {
+    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    authServices.logoutUser(refreshToken);
+
+    res.clearCookie("refreshToken", COOKIE_BASE_OPTIONS);
 
     sendResponse(res, {
         statusCode: httpStatus.OK,
@@ -196,11 +199,7 @@ const deleteAccount = catchAsync(async (req: Request, res: Response) => {
     }
 
     await authServices.deleteUser(req.user.id, req.user.id, req.ip);
-    res.clearCookie("refreshToken", {
-        httpOnly: true,
-        secure: config.node_env === "production",
-        sameSite: "lax",
-    });
+    res.clearCookie("refreshToken", COOKIE_BASE_OPTIONS);
 
     sendResponse(res, {
         statusCode: httpStatus.OK,

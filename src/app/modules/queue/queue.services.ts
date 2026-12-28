@@ -3,6 +3,7 @@ import { z } from "zod";
 import ApiError from "../../../errors/ApiError";
 import type { AuthUser } from "../../../types/global";
 import prisma from "../../lib/prisma";
+import { ensureBranchAccess } from "../../lib/branchAccess";
 import { auditLogServices } from "../auditLog/auditLog.services";
 import { queueValidation } from "./queue.validation";
 
@@ -135,6 +136,7 @@ const updateQueueEntryStatus = async (id: string, data: UpdateQueueStatusInput, 
     if (actor.role === "DOCTOR" && existing.doctor.userId !== actor.id) {
         throw new ApiError(httpStatus.FORBIDDEN, "You can only manage your own patient queue.");
     }
+    ensureBranchAccess(actor, existing.branchId);
 
     const now = new Date();
     const updated = await prisma.$transaction(async (tx) => {

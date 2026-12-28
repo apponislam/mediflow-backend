@@ -1,0 +1,1040 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MediFlow Healthcare & Diagnostic Center API",
+    "version": "1.0.0",
+    "description": "Complete multi-branch healthcare & diagnostic center REST API with strict RBAC (8 roles), double-booking-safe appointments (activeSlotKey), optimistic concurrency locking, live queue ETA tracking, private diagnostic report uploads/downloads, billing with partial payments & refunds, notifications, and append-only audit logs.\n\n**Testing in Swagger UI:**\n1. Call `POST /api/v1/auth/login` or `POST /api/v1/auth/register`.\n2. Copy `data.accessToken`.\n3. Click **Authorize** (top right) and paste the token.\n4. All protected endpoints now send `Authorization: Bearer <token>`."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current server (works locally and in production)"
+    },
+    {
+      "url": "http://localhost:5000",
+      "description": "Local development server"
+    }
+  ],
+  "tags": [
+    { "name": "System", "description": "Health & status endpoints" },
+    { "name": "Auth", "description": "Registration, login, JWT refresh/revocation, password reset, staff onboarding" },
+    { "name": "Branches", "description": "Multi-branch management & operational summaries" },
+    { "name": "Patients", "description": "Unified global patient records across all branches" },
+    { "name": "Doctors", "description": "Doctors, recurring schedules, emergency exceptions & live slot lookup" },
+    { "name": "Appointments", "description": "Slot-locked booking, cancellation, rescheduling, check-in & medical records" },
+    { "name": "Queue", "description": "Live serial queue board & patient ETA tracking" },
+    { "name": "Diagnostics", "description": "Test catalog, lab orders, sample barcodes, private report uploads & approvals" },
+    { "name": "Billing", "description": "Invoices, discounts, partial payments, refunds & financial summaries" },
+    { "name": "Notifications", "description": "Per-user in-app notifications" },
+    { "name": "Audit Logs", "description": "Immutable, read-only accountability logs (admin only)" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Paste only the JWT accessToken (without the 'Bearer ' prefix)."
+      }
+    },
+    "parameters": {
+      "IdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PageQuery": {
+        "name": "page",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "default": 1 }
+      },
+      "LimitQuery": {
+        "name": "limit",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Validation or request error",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid, expired, or revoked token",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Forbidden": {
+        "description": "Insufficient role, wrong branch, or ownership violation",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "NotFound": {
+        "description": "Record not found",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Conflict": {
+        "description": "Duplicate key, double-booked slot, or optimistic lock version mismatch",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded (see Retry-After header)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      }
+    },
+    "schemas": {
+      "SuccessEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "message": { "type": "string" },
+          "data": { "nullable": true },
+          "meta": { "$ref": "#/components/schemas/PaginationMeta" }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer", "example": 1 },
+          "limit": { "type": "integer", "example": 20 },
+          "total": { "type": "integer", "example": 42 },
+          "totalPages": { "type": "integer", "example": 3 },
+          "hasNext": { "type": "boolean", "example": true },
+          "hasPrev": { "type": "boolean", "example": false }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "message": { "type": "string", "example": "Validation error" },
+          "errorSources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string", "example": "email" },
+                "message": { "type": "string", "example": "Please enter a valid email address" }
+              }
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["name", "email", "password"],
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 120, "example": "Amina Rahman" },
+          "email": { "type": "string", "format": "email", "example": "amina@example.com" },
+          "password": { "type": "string", "minLength": 8, "maxLength": 128, "example": "StrongPass123!" },
+          "phone": { "type": "string", "minLength": 7, "maxLength": 30, "example": "+8801700000001" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "amina@example.com" },
+          "password": { "type": "string", "example": "StrongPass123!" }
+        }
+      },
+      "CreateStaffRequest": {
+        "type": "object",
+        "required": ["name", "email", "password", "role"],
+        "properties": {
+          "name": { "type": "string", "example": "Tariq Hasan" },
+          "email": { "type": "string", "format": "email", "example": "reception@mediflow.local" },
+          "password": { "type": "string", "minLength": 8, "example": "StaffPass123!" },
+          "phone": { "type": "string", "example": "+8801700000002" },
+          "role": { "type": "string", "enum": ["ADMIN", "RECEPTIONIST", "LAB_TECHNICIAN", "LAB_MANAGER", "ACCOUNTANT"] },
+          "branchId": { "type": "string", "format": "uuid", "description": "Optional. If set, staff access is scoped to this branch." }
+        }
+      },
+      "CreateBranchRequest": {
+        "type": "object",
+        "required": ["name", "code", "address"],
+        "properties": {
+          "name": { "type": "string", "example": "Dhanmondi Main Branch" },
+          "code": { "type": "string", "example": "DHN-01" },
+          "address": { "type": "string", "example": "House 12, Road 5, Dhanmondi, Dhaka" },
+          "phone": { "type": "string", "example": "+8801711000001" },
+          "email": { "type": "string", "format": "email", "example": "dhanmondi@mediflow.local" }
+        }
+      },
+      "UpdateBranchRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "address": { "type": "string" },
+          "phone": { "type": "string", "nullable": true },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "isActive": { "type": "boolean" }
+        }
+      },
+      "CreatePatientRequest": {
+        "type": "object",
+        "required": ["name", "phone"],
+        "properties": {
+          "name": { "type": "string", "example": "Rahim Uddin" },
+          "phone": { "type": "string", "example": "+8801800000001" },
+          "email": { "type": "string", "format": "email" },
+          "dateOfBirth": { "type": "string", "format": "date", "example": "1992-05-14" },
+          "gender": { "type": "string", "enum": ["MALE", "FEMALE", "OTHER"] },
+          "bloodGroup": { "type": "string", "example": "O+" },
+          "allergies": { "type": "string", "example": "Penicillin" },
+          "address": { "type": "string", "example": "Mirpur 10, Dhaka" },
+          "emergencyContact": { "type": "string", "example": "+8801800000099" }
+        }
+      },
+      "CreateDoctorRequest": {
+        "type": "object",
+        "required": ["name", "email", "password", "specialization", "consultationFee"],
+        "properties": {
+          "name": { "type": "string", "example": "Nadia Islam" },
+          "email": { "type": "string", "format": "email", "example": "dr.nadia@mediflow.local" },
+          "password": { "type": "string", "minLength": 8, "example": "DoctorPass123!" },
+          "phone": { "type": "string", "example": "+8801900000001" },
+          "branchId": { "type": "string", "format": "uuid" },
+          "specialization": { "type": "string", "example": "Cardiology" },
+          "qualification": { "type": "string", "example": "MBBS, FCPS" },
+          "licenseNumber": { "type": "string", "example": "BMDC-A-12345" },
+          "consultationFee": { "type": "number", "example": 1200 },
+          "avgConsultMinutes": { "type": "integer", "minimum": 5, "maximum": 120, "default": 15 }
+        }
+      },
+      "UpdateDoctorRequest": {
+        "type": "object",
+        "properties": {
+          "specialization": { "type": "string" },
+          "qualification": { "type": "string", "nullable": true },
+          "licenseNumber": { "type": "string", "nullable": true },
+          "consultationFee": { "type": "number" },
+          "avgConsultMinutes": { "type": "integer", "minimum": 5, "maximum": 120 },
+          "isActive": { "type": "boolean" }
+        }
+      },
+      "CreateScheduleRequest": {
+        "type": "object",
+        "required": ["branchId", "dayOfWeek", "startTime", "endTime"],
+        "properties": {
+          "branchId": { "type": "string", "format": "uuid" },
+          "dayOfWeek": { "type": "string", "enum": ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"] },
+          "startTime": { "type": "string", "example": "09:00" },
+          "endTime": { "type": "string", "example": "13:00" },
+          "slotDuration": { "type": "integer", "minimum": 5, "maximum": 120, "default": 15 },
+          "consultationFee": { "type": "number", "example": 1200 },
+          "roomNumber": { "type": "string", "example": "302" }
+        }
+      },
+      "CreateExceptionRequest": {
+        "type": "object",
+        "required": ["branchId", "exceptionDate", "type"],
+        "properties": {
+          "branchId": { "type": "string", "format": "uuid" },
+          "exceptionDate": { "type": "string", "format": "date", "example": "2026-12-30" },
+          "type": { "type": "string", "enum": ["UNAVAILABLE", "MODIFIED_HOURS", "EMERGENCY_BLOCK"] },
+          "overrideStartTime": { "type": "string", "example": "11:00" },
+          "overrideEndTime": { "type": "string", "example": "13:00" },
+          "reason": { "type": "string", "example": "Emergency surgery" }
+        }
+      },
+      "BookAppointmentRequest": {
+        "type": "object",
+        "required": ["doctorId", "branchId", "appointmentDate", "startTime", "endTime"],
+        "properties": {
+          "patientId": { "type": "string", "format": "uuid", "description": "Required for staff; auto-resolved for PATIENT role." },
+          "doctorId": { "type": "string", "format": "uuid" },
+          "branchId": { "type": "string", "format": "uuid" },
+          "appointmentDate": { "type": "string", "format": "date", "example": "2026-12-30" },
+          "startTime": { "type": "string", "example": "09:30" },
+          "endTime": { "type": "string", "example": "09:45" },
+          "reason": { "type": "string", "example": "Chest pain follow-up" }
+        }
+      },
+      "RescheduleAppointmentRequest": {
+        "type": "object",
+        "required": ["appointmentDate", "startTime", "endTime"],
+        "properties": {
+          "appointmentDate": { "type": "string", "format": "date", "example": "2026-12-31" },
+          "startTime": { "type": "string", "example": "10:00" },
+          "endTime": { "type": "string", "example": "10:15" },
+          "reason": { "type": "string", "example": "Schedule conflict" }
+        }
+      },
+      "MedicalRecordRequest": {
+        "type": "object",
+        "properties": {
+          "vitals": { "type": "object", "example": { "bp": "120/80", "pulse": 72, "tempC": 36.8 } },
+          "symptoms": { "type": "string", "example": "Mild fatigue" },
+          "diagnosis": { "type": "string", "example": "Vitamin D deficiency" },
+          "prescription": { "type": "string", "example": "Cholecalciferol 2000 IU daily for 8 weeks" },
+          "followUpDate": { "type": "string", "format": "date", "example": "2027-02-28" },
+          "notes": { "type": "string" }
+        }
+      },
+      "CreateDiagnosticTestRequest": {
+        "type": "object",
+        "required": ["code", "name", "price"],
+        "properties": {
+          "code": { "type": "string", "example": "CBC" },
+          "name": { "type": "string", "example": "Complete Blood Count" },
+          "category": { "type": "string", "example": "Hematology" },
+          "sampleType": { "type": "string", "example": "Blood (EDTA)" },
+          "description": { "type": "string" },
+          "price": { "type": "number", "example": 500 },
+          "turnaroundHours": { "type": "integer", "default": 24 },
+          "referenceRanges": { "type": "object", "example": { "hemoglobin": "12.0-16.0 g/dL" } }
+        }
+      },
+      "CreateLabOrderRequest": {
+        "type": "object",
+        "required": ["patientId", "branchId", "testIds"],
+        "properties": {
+          "patientId": { "type": "string", "format": "uuid" },
+          "branchId": { "type": "string", "format": "uuid" },
+          "doctorId": { "type": "string", "format": "uuid" },
+          "priority": { "type": "string", "enum": ["ROUTINE", "URGENT", "STAT"], "default": "ROUTINE" },
+          "notes": { "type": "string" },
+          "testIds": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "CreateSampleRequest": {
+        "type": "object",
+        "required": ["sampleType", "orderItemIds"],
+        "properties": {
+          "sampleType": { "type": "string", "example": "Blood (EDTA)" },
+          "orderItemIds": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "UpsertReportRequest": {
+        "type": "object",
+        "properties": {
+          "result": { "type": "object", "example": { "hemoglobin": "13.8 g/dL", "wbc": "7200 /uL" } },
+          "remarks": { "type": "string", "example": "Within normal limits." },
+          "isAbnormal": { "type": "boolean", "default": false },
+          "isCritical": { "type": "boolean", "default": false },
+          "submitForApproval": { "type": "boolean", "default": true }
+        }
+      },
+      "ReviewReportRequest": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": { "type": "string", "enum": ["APPROVE", "REVISION_REQUESTED", "REJECT"] },
+          "rejectionReason": { "type": "string" },
+          "version": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "CreateInvoiceRequest": {
+        "type": "object",
+        "required": ["patientId", "branchId", "items"],
+        "properties": {
+          "patientId": { "type": "string", "format": "uuid" },
+          "branchId": { "type": "string", "format": "uuid" },
+          "appointmentId": { "type": "string", "format": "uuid" },
+          "labOrderId": { "type": "string", "format": "uuid" },
+          "discount": { "type": "number", "minimum": 0, "default": 0, "example": 100 },
+          "discountReason": { "type": "string", "example": "Senior citizen discount" },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["description", "unitPrice"],
+              "properties": {
+                "diagnosticTestId": { "type": "string", "format": "uuid" },
+                "description": { "type": "string", "example": "Cardiology Consultation" },
+                "quantity": { "type": "integer", "minimum": 1, "default": 1 },
+                "unitPrice": { "type": "number", "minimum": 0, "example": 1200 }
+              }
+            }
+          }
+        }
+      },
+      "RecordPaymentRequest": {
+        "type": "object",
+        "required": ["amount", "method"],
+        "properties": {
+          "amount": { "type": "number", "minimum": 0.01, "example": 600 },
+          "method": { "type": "string", "enum": ["CASH", "CARD", "MOBILE_BANKING", "BANK_TRANSFER", "ONLINE_GATEWAY"] },
+          "transactionId": { "type": "string", "example": "TXN-2026-001" },
+          "idempotencyKey": { "type": "string", "example": "pay-inv001-part1" },
+          "version": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "RequestRefundRequest": {
+        "type": "object",
+        "required": ["amount", "reason"],
+        "properties": {
+          "paymentId": { "type": "string", "format": "uuid" },
+          "amount": { "type": "number", "minimum": 0.01, "example": 200 },
+          "reason": { "type": "string", "example": "Cancelled diagnostic test" },
+          "idempotencyKey": { "type": "string", "example": "rfd-inv001-01" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Service health check",
+        "responses": {
+          "200": { "description": "API is healthy", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessEnvelope" } } } }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register patient account & unified Patient MRN",
+        "description": "Public registration always assigns `PATIENT` role and creates the unified `Patient` record atomically. Rate-limited (15 req / 15 min).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } } },
+        "responses": {
+          "201": { "description": "Patient registered", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessEnvelope" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login and receive access JWT + httpOnly refresh cookie",
+        "description": "Rate-limited (15 req / 15 min).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "Login successful", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Verify email via query token",
+        "parameters": [{ "name": "token", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Email verified" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      },
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Verify email via request body",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token"], "properties": { "token": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "Email verified" }, "400": { "$ref": "#/components/responses/BadRequest" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Resend verification email",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } } } } } },
+        "responses": { "200": { "description": "Verification email sent" }, "404": { "$ref": "#/components/responses/NotFound" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/api/v1/auth/refresh-token": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Refresh access token (reads cookie or body; rejects revoked tokens)",
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "refreshToken": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "New accessToken issued" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Request single-use password reset link (enumeration-safe)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } } } } } },
+        "responses": { "200": { "description": "Accepted" }, "400": { "$ref": "#/components/responses/BadRequest" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Reset password using single-use reset token",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token", "newPassword"], "properties": { "token": { "type": "string" }, "newPassword": { "type": "string", "minLength": 8 } } } } } },
+        "responses": { "200": { "description": "Password reset successful" }, "400": { "$ref": "#/components/responses/BadRequest" }, "429": { "$ref": "#/components/responses/TooManyRequests" } }
+      }
+    },
+    "/api/v1/auth/verify-new-email": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Confirm new email address",
+        "parameters": [{ "name": "token", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Email updated" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Get current authenticated user profile",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Current user" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      },
+      "delete": {
+        "tags": ["Auth"],
+        "summary": "Soft-deactivate own account",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Account deactivated" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout and revoke refresh token",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Logged out & token revoked" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/auth/profile": {
+      "patch": {
+        "tags": ["Auth"],
+        "summary": "Update own name and phone",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "phone": { "type": "string", "nullable": true } } } } } },
+        "responses": { "200": { "description": "Profile updated" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Change own password",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["currentPassword", "newPassword"], "properties": { "currentPassword": { "type": "string" }, "newPassword": { "type": "string", "minLength": 8 } } } } } },
+        "responses": { "200": { "description": "Password changed" }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/auth/update-email": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Request email address change",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "Confirmation email sent" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/auth/staff": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Create staff account (SUPER_ADMIN/ADMIN; only SUPER_ADMIN can create ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateStaffRequest" } } } },
+        "responses": { "201": { "description": "Staff created" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/auth/{userId}": {
+      "delete": {
+        "tags": ["Auth"],
+        "summary": "Soft-delete user (SUPER_ADMIN/ADMIN; ADMIN cannot delete ADMIN/SUPER_ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "userId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "User deleted" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/branches": {
+      "get": {
+        "tags": ["Branches"],
+        "summary": "List branches (includeInactive=true requires admin token)",
+        "parameters": [{ "name": "includeInactive", "in": "query", "schema": { "type": "boolean", "default": false } }],
+        "responses": { "200": { "description": "Branch list" } }
+      },
+      "post": {
+        "tags": ["Branches"],
+        "summary": "Create branch (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateBranchRequest" } } } },
+        "responses": { "201": { "description": "Branch created" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/branches/{id}": {
+      "get": {
+        "tags": ["Branches"],
+        "summary": "Get branch by ID",
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Branch details" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "patch": {
+        "tags": ["Branches"],
+        "summary": "Update branch (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateBranchRequest" } } } },
+        "responses": { "200": { "description": "Branch updated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/branches/{id}/summary": {
+      "get": {
+        "tags": ["Branches"],
+        "summary": "Daily operational & financial summary (SUPER_ADMIN/ADMIN/ACCOUNTANT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }, { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } }],
+        "responses": { "200": { "description": "Branch summary" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/patients/me": {
+      "get": {
+        "tags": ["Patients"],
+        "summary": "Get own unified patient profile (PATIENT)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Own patient profile" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/patients": {
+      "get": {
+        "tags": ["Patients"],
+        "summary": "Search unified patients across all branches (staff)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Matches patientCode, name, phone, or email" },
+          { "$ref": "#/components/parameters/PageQuery" },
+          { "$ref": "#/components/parameters/LimitQuery" }
+        ],
+        "responses": { "200": { "description": "Paginated patient list" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      },
+      "post": {
+        "tags": ["Patients"],
+        "summary": "Register walk-in patient (blocks duplicate name+phone)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePatientRequest" } } } },
+        "responses": { "201": { "description": "Patient registered" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/patients/{id}": {
+      "get": {
+        "tags": ["Patients"],
+        "summary": "View unified patient record & recent history (logs ACCESS_SENSITIVE)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Patient record" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "patch": {
+        "tags": ["Patients"],
+        "summary": "Update patient record (staff or owning PATIENT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePatientRequest" } } } },
+        "responses": { "200": { "description": "Patient updated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/doctors": {
+      "get": {
+        "tags": ["Doctors"],
+        "summary": "List/search active doctors & schedules",
+        "parameters": [
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "specialization", "in": "query", "schema": { "type": "string" } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Doctor list" } }
+      },
+      "post": {
+        "tags": ["Doctors"],
+        "summary": "Create doctor user & profile atomically (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateDoctorRequest" } } } },
+        "responses": { "201": { "description": "Doctor created" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/doctors/{id}": {
+      "get": {
+        "tags": ["Doctors"],
+        "summary": "Get doctor profile, schedules & upcoming exceptions",
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Doctor details" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "patch": {
+        "tags": ["Doctors"],
+        "summary": "Update doctor profile (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDoctorRequest" } } } },
+        "responses": { "200": { "description": "Doctor updated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/doctors/{id}/slots": {
+      "get": {
+        "tags": ["Doctors"],
+        "summary": "Get available booking slots for branch & date",
+        "parameters": [
+          { "$ref": "#/components/parameters/IdPath" },
+          { "name": "branchId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "date", "in": "query", "required": true, "schema": { "type": "string", "format": "date", "example": "2026-12-30" } }
+        ],
+        "responses": { "200": { "description": "Slot availability" }, "400": { "$ref": "#/components/responses/BadRequest" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/doctors/{id}/schedules": {
+      "post": {
+        "tags": ["Doctors"],
+        "summary": "Add weekly doctor schedule (own doctor or admin)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateScheduleRequest" } } } },
+        "responses": { "201": { "description": "Schedule added" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/doctors/{id}/exceptions": {
+      "post": {
+        "tags": ["Doctors"],
+        "summary": "Add emergency schedule exception & auto-notify affected patients",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateExceptionRequest" } } } },
+        "responses": { "201": { "description": "Exception saved & patients notified" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/appointments": {
+      "post": {
+        "tags": ["Appointments"],
+        "summary": "Book appointment (double-booking-safe via activeSlotKey)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BookAppointmentRequest" } } } },
+        "responses": { "201": { "description": "Appointment booked" }, "400": { "$ref": "#/components/responses/BadRequest" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      },
+      "get": {
+        "tags": ["Appointments"],
+        "summary": "List appointments (auto-scoped for PATIENT & DOCTOR)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "doctorId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["PENDING", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NO_SHOW", "RESCHEDULED"] } },
+          { "$ref": "#/components/parameters/PageQuery" },
+          { "$ref": "#/components/parameters/LimitQuery" }
+        ],
+        "responses": { "200": { "description": "Paginated appointments" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/appointments/{id}": {
+      "get": {
+        "tags": ["Appointments"],
+        "summary": "Get appointment details (branch/owner checked)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Appointment details" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/appointments/{id}/cancel": {
+      "patch": {
+        "tags": ["Appointments"],
+        "summary": "Cancel appointment & release slot for rebooking",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "reason": { "type": "string" }, "version": { "type": "integer", "minimum": 1 } } } } } },
+        "responses": { "200": { "description": "Cancelled" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/appointments/{id}/reschedule": {
+      "post": {
+        "tags": ["Appointments"],
+        "summary": "Atomically reschedule appointment to a new slot",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RescheduleAppointmentRequest" } } } },
+        "responses": { "200": { "description": "Rescheduled" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/appointments/{id}/check-in": {
+      "patch": {
+        "tags": ["Appointments"],
+        "summary": "Check in patient & atomically assign queue serial number",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "priority": { "type": "string", "enum": ["NORMAL", "FOLLOW_UP", "URGENT"], "default": "NORMAL" } } } } } },
+        "responses": { "200": { "description": "Checked in" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/appointments/{id}/status": {
+      "patch": {
+        "tags": ["Appointments"],
+        "summary": "Update appointment status (optimistic lock via version)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["CONFIRMED", "IN_PROGRESS", "COMPLETED", "NO_SHOW"] }, "notes": { "type": "string" }, "version": { "type": "integer", "minimum": 1 } } } } } },
+        "responses": { "200": { "description": "Status updated" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/appointments/{id}/medical-record": {
+      "put": {
+        "tags": ["Appointments"],
+        "summary": "Create or update consultation medical record (doctor/admin)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MedicalRecordRequest" } } } },
+        "responses": { "200": { "description": "Medical record saved" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/queue/live": {
+      "get": {
+        "tags": ["Queue"],
+        "summary": "Live serial board (masks patient info for public/other-patient views)",
+        "parameters": [
+          { "name": "branchId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "doctorId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": { "200": { "description": "Live queue board" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/api/v1/queue/me": {
+      "get": {
+        "tags": ["Queue"],
+        "summary": "Patient's own serial, patients ahead & estimated wait minutes",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Queue status" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/queue/{id}/status": {
+      "patch": {
+        "tags": ["Queue"],
+        "summary": "Advance, call, skip, or complete queue entry (branch checked)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["CALLED", "IN_PROGRESS", "SKIPPED", "COMPLETED", "LEFT_QUEUE", "WAITING"] } } } } } },
+        "responses": { "200": { "description": "Queue updated" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/diagnostics/tests": {
+      "get": {
+        "tags": ["Diagnostics"],
+        "summary": "List/search active diagnostic tests",
+        "parameters": [
+          { "name": "category", "in": "query", "schema": { "type": "string" } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "activeOnly", "in": "query", "schema": { "type": "boolean", "default": true } }
+        ],
+        "responses": { "200": { "description": "Diagnostic test catalog" } }
+      },
+      "post": {
+        "tags": ["Diagnostics"],
+        "summary": "Create diagnostic test (SUPER_ADMIN/ADMIN/LAB_MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateDiagnosticTestRequest" } } } },
+        "responses": { "201": { "description": "Test created" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/diagnostics/my-reports": {
+      "get": {
+        "tags": ["Diagnostics"],
+        "summary": "Patient's approved/published reports with downloadUrl",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Report history" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/diagnostics/orders": {
+      "post": {
+        "tags": ["Diagnostics"],
+        "summary": "Create lab order with price snapshots",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateLabOrderRequest" } } } },
+        "responses": { "201": { "description": "Lab order created" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/diagnostics/orders/{orderId}": {
+      "get": {
+        "tags": ["Diagnostics"],
+        "summary": "Get lab order details (branch/owner checked; blocks ACCOUNTANT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "orderId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "Lab order" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/diagnostics/orders/{orderId}/samples": {
+      "post": {
+        "tags": ["Diagnostics"],
+        "summary": "Collect physical sample barcode & link order items",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "orderId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSampleRequest" } } } },
+        "responses": { "201": { "description": "Sample collected" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/diagnostics/samples/{sampleId}/status": {
+      "patch": {
+        "tags": ["Diagnostics"],
+        "summary": "Update sample status (branch checked)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "sampleId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["COLLECTED", "RECEIVED", "PROCESSING", "STORED", "REJECTED"] }, "rejectionReason": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "Sample status updated" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/diagnostics/order-items/{itemId}/report": {
+      "put": {
+        "tags": ["Diagnostics"],
+        "summary": "Enter draft or submit lab report for approval",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "itemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpsertReportRequest" } } } },
+        "responses": { "200": { "description": "Report saved" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/diagnostics/reports/{reportId}/file": {
+      "post": {
+        "tags": ["Diagnostics"],
+        "summary": "Upload private report file (PDF/JPG/PNG/WebP, max 10 MB)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "reportId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "format": "binary" } } } } } },
+        "responses": { "200": { "description": "File uploaded to private storage" }, "400": { "$ref": "#/components/responses/BadRequest" }, "413": { "description": "File too large" } }
+      }
+    },
+    "/api/v1/diagnostics/reports/{reportId}/review": {
+      "patch": {
+        "tags": ["Diagnostics"],
+        "summary": "Approve/reject/revise report (separation of duties + auto-notify)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "reportId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReviewReportRequest" } } } },
+        "responses": { "200": { "description": "Review saved" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/diagnostics/reports/{reportId}/download": {
+      "get": {
+        "tags": ["Diagnostics"],
+        "summary": "Download private report (owning patient / treating doctor / branch lab staff; logs ACCESS_SENSITIVE)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "reportId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Report file stream", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/billing/summary": {
+      "get": {
+        "tags": ["Billing"],
+        "summary": "Branch/global financial summary (SUPER_ADMIN/ADMIN/ACCOUNTANT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": { "200": { "description": "Financial summary" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/billing/invoices": {
+      "post": {
+        "tags": ["Billing"],
+        "summary": "Create invoice with optional discount",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateInvoiceRequest" } } } },
+        "responses": { "201": { "description": "Invoice created" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      },
+      "get": {
+        "tags": ["Billing"],
+        "summary": "List invoices (auto-scoped for PATIENT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "patientId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["UNPAID", "PARTIALLY_PAID", "PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELLED"] } },
+          { "$ref": "#/components/parameters/PageQuery" },
+          { "$ref": "#/components/parameters/LimitQuery" }
+        ],
+        "responses": { "200": { "description": "Paginated invoices" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/billing/invoices/{id}": {
+      "get": {
+        "tags": ["Billing"],
+        "summary": "Get invoice details (branch/owner checked)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Invoice details" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/billing/invoices/{id}/payments": {
+      "post": {
+        "tags": ["Billing"],
+        "summary": "Record partial or full payment (idempotent, overpayment guard)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecordPaymentRequest" } } } },
+        "responses": { "201": { "description": "Payment recorded" }, "400": { "$ref": "#/components/responses/BadRequest" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/billing/invoices/{id}/refunds": {
+      "post": {
+        "tags": ["Billing"],
+        "summary": "Request refund (idempotent, refundable-balance check)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestRefundRequest" } } } },
+        "responses": { "201": { "description": "Refund requested" }, "400": { "$ref": "#/components/responses/BadRequest" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/billing/refunds/{refundId}/review": {
+      "patch": {
+        "tags": ["Billing"],
+        "summary": "Approve or reject refund (separation of duties)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "refundId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["action"], "properties": { "action": { "type": "string", "enum": ["APPROVE", "REJECT"] } } } } } },
+        "responses": { "200": { "description": "Refund reviewed" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "List own notifications (includes meta.unreadCount)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "unreadOnly", "in": "query", "schema": { "type": "boolean", "default": false } },
+          { "$ref": "#/components/parameters/PageQuery" },
+          { "$ref": "#/components/parameters/LimitQuery" }
+        ],
+        "responses": { "200": { "description": "Notifications" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "patch": {
+        "tags": ["Notifications"],
+        "summary": "Mark all own notifications as read",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "All marked read" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "patch": {
+        "tags": ["Notifications"],
+        "summary": "Mark single own notification as read",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Marked read" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "tags": ["Audit Logs"],
+        "summary": "List append-only audit logs (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "userId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "action", "in": "query", "schema": { "type": "string", "enum": ["CREATE", "UPDATE", "DELETE", "STATUS_CHANGE", "APPROVE", "REJECT", "ACCESS_SENSITIVE", "LOGIN", "LOGOUT", "PAYMENT", "REFUND", "SCHEDULE_OVERRIDE"] } },
+          { "name": "entity", "in": "query", "schema": { "type": "string" } },
+          { "name": "entityId", "in": "query", "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "$ref": "#/components/parameters/PageQuery" },
+          { "$ref": "#/components/parameters/LimitQuery" }
+        ],
+        "responses": { "200": { "description": "Paginated audit logs" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+      }
+    },
+    "/api/v1/audit-logs/{id}": {
+      "get": {
+        "tags": ["Audit Logs"],
+        "summary": "Get single audit log entry (SUPER_ADMIN/ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+        "responses": { "200": { "description": "Audit log entry" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    }
+  }
+}

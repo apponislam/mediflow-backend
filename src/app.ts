@@ -9,6 +9,8 @@ import notFound from "./errors/notFound";
 import globalErrorHandler from "./errors/globalErrorhandler";
 import router from "./app/routes";
 import config from "./app/config";
+import { apiRateLimiter } from "./app/middlewares/rateLimit";
+import openapiSpec from "./docs/openapi.json";
 
 const app: Application = express();
 
@@ -23,7 +25,7 @@ const corsOptions = {
     credentials: true,
 };
 
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(morgan(config.node_env === "production" ? "combined" : "dev"));
 app.use(cors(corsOptions));
 
@@ -57,7 +59,43 @@ app.get("/", (_req: Request, res: Response) => {
     });
 });
 
-app.use("/api/v1", router);
+app.get("/api/docs/openapi.json", (_req: Request, res: Response) => {
+    res.status(200).json(openapiSpec);
+});
+
+app.get("/api/docs", (_req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MediFlow API Docs</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  <style>
+    body { margin: 0; background: #faf9f6; }
+    .swagger-ui .topbar { background: #134a42; }
+    .swagger-ui .topbar .download-url-wrapper .select-label { color: #faf9f6; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "/api/docs/openapi.json",
+      dom_id: "#swagger-ui",
+      persistAuthorization: true,
+      displayRequestDuration: true,
+      filter: true,
+      tryItOutEnabled: true,
+      docExpansion: "list"
+    });
+  </script>
+</body>
+</html>`);
+});
+
+app.use("/api/v1", apiRateLimiter, router);
 
 app.use(notFound);
 app.use(globalErrorHandler);

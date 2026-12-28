@@ -13,6 +13,7 @@ import {
 } from "../../../utils/emailTemplates";
 import config from "../../config";
 import prisma from "../../lib/prisma";
+import { isRefreshTokenRevoked, revokeRefreshToken } from "../../lib/tokenRevocation";
 import { auditLogServices } from "../auditLog/auditLog.services";
 import type { AuthUser, JwtUserPayload } from "../../../types/global";
 import { authValidation } from "./auth.validation";
@@ -281,9 +282,23 @@ const getUserById = async (userId: string) => {
     return user;
 };
 
+const logoutUser = (refreshToken?: string) => {
+    if (!refreshToken) return;
+    try {
+        const decoded = jwt.decode(refreshToken) as { exp?: number } | null;
+        revokeRefreshToken(refreshToken, decoded?.exp);
+    } catch {
+        // Ignore malformed token on logout
+    }
+};
+
 const refreshAccessToken = async (refreshToken?: string) => {
     if (!refreshToken) {
         throw new ApiError(httpStatus.UNAUTHORIZED, "Refresh token is required.");
+    }
+
+    if (isRefreshTokenRevoked(refreshToken)) {
+        throw new ApiError(httpStatus.UNAUTHORIZED, "Refresh token has been revoked. Please login again.");
     }
 
     let decoded: JwtUserPayload;
@@ -613,6 +628,7 @@ export const authServices = {
     verifyEmail,
     resendVerificationEmail,
     getUserById,
+    logoutUser,
     refreshAccessToken,
     requestPasswordReset,
     resetPassword,

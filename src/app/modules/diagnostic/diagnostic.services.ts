@@ -7,6 +7,7 @@ import ApiError from "../../../errors/ApiError";
 import { sendReportReadyEmail } from "../../../utils/emailTemplates";
 import config from "../../config";
 import prisma from "../../lib/prisma";
+import { ensureBranchAccess } from "../../lib/branchAccess";
 import { deleteUploadedFile, PRIVATE_REPORTS_DIR, resolveSafeUploadPath } from "../../middlewares/upload";
 import type { AuthUser } from "../../../types/global";
 import { auditLogServices } from "../auditLog/auditLog.services";
@@ -162,10 +163,12 @@ const getLabOrderById = async (orderId: string, actor: AuthUser) => {
     });
 
     if (!order) throw new ApiError(httpStatus.NOT_FOUND, "Lab order not found.");
+    ensureBranchAccess(actor, order.branchId);
 
     if (actor.role === "PATIENT" && order.patient.userId !== actor.id) {
         throw new ApiError(httpStatus.FORBIDDEN, "You are not authorized to view this lab order.");
     }
+    ensureBranchAccess(actor, order.branchId);
 
     return {
         ...order,
@@ -190,6 +193,7 @@ const createSample = async (orderId: string, data: CreateSampleInput, actor: Aut
     });
 
     if (!order) throw new ApiError(httpStatus.NOT_FOUND, "Lab order not found.");
+    ensureBranchAccess(actor, order.branchId);
 
     const validItemIds = new Set(order.items.map((item) => item.id));
     if (data.orderItemIds.some((id) => !validItemIds.has(id))) {
@@ -238,6 +242,7 @@ const createSample = async (orderId: string, data: CreateSampleInput, actor: Aut
 const updateSampleStatus = async (sampleId: string, data: UpdateSampleStatusInput, actor: AuthUser, ipAddress?: string) => {
     const sample = await prisma.sample.findUnique({ where: { id: sampleId } });
     if (!sample) throw new ApiError(httpStatus.NOT_FOUND, "Sample not found.");
+    ensureBranchAccess(actor, sample.branchId);
 
     const updated = await prisma.$transaction(async (tx) => {
         const res = await tx.sample.update({
@@ -289,6 +294,7 @@ const upsertReport = async (orderItemId: string, data: UpsertReportInput, actor:
     });
 
     if (!orderItem) throw new ApiError(httpStatus.NOT_FOUND, "Lab order item not found.");
+    ensureBranchAccess(actor, orderItem.labOrder.branchId);
 
     if (orderItem.report?.status === "APPROVED" || orderItem.report?.status === "PUBLISHED") {
         throw new ApiError(httpStatus.CONFLICT, "Approved or published reports cannot be overwritten.");
@@ -346,6 +352,12 @@ const attachReportFile = async (reportId: string, filename: string, actor: AuthU
     if (!existing) {
         await deleteUploadedFile(PRIVATE_REPORTS_DIR, filename);
         throw new ApiError(httpStatus.NOT_FOUND, "Diagnostic report not found.");
+    }
+    try {
+        ensureBranchAccess(actor, existing.labOrderItem.labOrder.branchId);
+    } catch (err) {
+        await deleteUploadedFile(PRIVATE_REPORTS_DIR, filename);
+        throw err;
     }
 
     if (existing.status === "APPROVED" || existing.status === "PUBLISHED") {
@@ -416,6 +428,7 @@ const reviewReport = async (reportId: string, data: ReviewReportInput, actor: Au
     });
 
     if (!existing) throw new ApiError(httpStatus.NOT_FOUND, "Diagnostic report not found.");
+    ensureBranchAccess(actor, existing.labOrderItem.labOrder.branchId);
 
     // Optimistic concurrency guard
     if (data.version !== undefined && existing.version !== data.version) {
@@ -526,6 +539,22 @@ const getReportFileForDownload = async (reportId: string, actor: AuthUser, ipAdd
         if (report.status !== "APPROVED" && report.status !== "PUBLISHED") {
             throw new ApiError(httpStatus.FORBIDDEN, "This report is not ready for download yet.");
         }
+    } else if (actor.role === "DOCTOR") {
+        const doctor = await prisma.doctor.findUnique({ where: { userId: actor.id }, select: { id: true } });
+        const isOrderingDoctor = Boolean(doctor && order.doctorId === doctor.id);
+        if (!isOrderingDoctor && doctor) {
+            const hasRelationship = await prisma.appointment.findFirst({
+                where: { doctorId: doctor.id, patientId: order.patient.id },
+                select: { id: true },
+            });
+            if (!hasRelationship) {
+                throw new ApiError(httpStatus.FORBIDDEN, "You can only download reports for your own patients.");
+            }
+        } else if (!doctor) {
+            throw new ApiError(httpStatus.FORBIDDEN, "Doctor profile not found.");
+        }
+    } else {
+        ensureBranchAccess(actor, order.branchId);
     }
 
     const filePath = resolveSafeUploadPath(PRIVATE_REPORTS_DIR, report.fileUrl);

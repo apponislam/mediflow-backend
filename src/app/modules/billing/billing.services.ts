@@ -6,6 +6,7 @@ import ApiError from "../../../errors/ApiError";
 import type { AuthUser } from "../../../types/global";
 import { sendPaymentReceiptEmail } from "../../../utils/emailTemplates";
 import prisma from "../../lib/prisma";
+import { ensureBranchAccess } from "../../lib/branchAccess";
 import { auditLogServices } from "../auditLog/auditLog.services";
 import { billingValidation } from "./billing.validation";
 
@@ -134,6 +135,7 @@ const getInvoiceById = async (id: string, actor: AuthUser) => {
     if (actor.role === "PATIENT" && invoice.patient.userId !== actor.id) {
         throw new ApiError(httpStatus.FORBIDDEN, "You are not authorized to view this invoice.");
     }
+    ensureBranchAccess(actor, invoice.branchId);
 
     return invoice;
 };
@@ -146,6 +148,7 @@ const recordPayment = async (invoiceId: string, data: RecordPaymentInput, actor:
         });
 
         if (!invoice) throw new ApiError(httpStatus.NOT_FOUND, "Invoice not found.");
+        ensureBranchAccess(actor, invoice.branchId);
         if (invoice.status === "CANCELLED") throw new ApiError(httpStatus.CONFLICT, "Cannot accept payment on a cancelled invoice.");
         if (data.version !== undefined && invoice.version !== data.version) {
             throw new ApiError(httpStatus.CONFLICT, "Invoice was updated by another user. Please refresh and try again.");
@@ -232,6 +235,7 @@ const recordPayment = async (invoiceId: string, data: RecordPaymentInput, actor:
 const requestRefund = async (invoiceId: string, data: RequestRefundInput, actor: AuthUser, ipAddress?: string) => {
     const invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
     if (!invoice) throw new ApiError(httpStatus.NOT_FOUND, "Invoice not found.");
+    ensureBranchAccess(actor, invoice.branchId);
 
     const maxRefundable = roundMoney(Number(invoice.paidAmount) - Number(invoice.refundedAmount));
     if (roundMoney(data.amount) > maxRefundable) {
@@ -273,6 +277,7 @@ const reviewRefund = async (refundId: string, data: ReviewRefundInput, actor: Au
     });
 
     if (!refund) throw new ApiError(httpStatus.NOT_FOUND, "Refund not found.");
+    ensureBranchAccess(actor, refund.branchId);
     if (refund.status !== "REQUESTED") {
         throw new ApiError(httpStatus.CONFLICT, `Refund has already been ${refund.status.toLowerCase()}.`);
     }
