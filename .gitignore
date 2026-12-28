@@ -58,3 +58,7 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local notes / scratch files
+doc.txt
+error.txt
