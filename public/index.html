@@ -430,55 +430,55 @@
                     <div class="api-card">
                         <div class="card-header">
                             <span class="card-title">Branches &amp; Patients</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-badge">Active</span>
                         </div>
-                        <span class="card-path">/api/v1/branches</span>
-                        <p class="card-desc">Multi-branch management and unified patient records with a single global medical record number.</p>
+                        <span class="card-path">/api/v1/branches &middot; /patients</span>
+                        <p class="card-desc">Multi-branch management, operational summaries, and unified patient records with global MRN codes.</p>
                     </div>
 
                     <div class="api-card">
                         <div class="card-header">
                             <span class="card-title">Doctors &amp; Schedules</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-badge">Active</span>
                         </div>
                         <span class="card-path">/api/v1/doctors</span>
-                        <p class="card-desc">Doctor profiles, recurring weekly schedules, and single-date emergency schedule exceptions.</p>
+                        <p class="card-desc">Doctor profiles, recurring weekly schedules, slot discovery, and emergency exceptions with auto-alerts.</p>
                     </div>
 
                     <div class="api-card">
                         <div class="card-header">
                             <span class="card-title">Appointments &amp; Queue</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-badge">Active</span>
                         </div>
-                        <span class="card-path">/api/v1/appointments</span>
-                        <p class="card-desc">Double-booking-safe slot reservations, rescheduling, and real-time queue serial and wait-time tracking.</p>
+                        <span class="card-path">/api/v1/appointments &middot; /queue</span>
+                        <p class="card-desc">Double-booking-safe slot booking, rescheduling, medical records, and live serial/ETA queue tracking.</p>
                     </div>
 
                     <div class="api-card">
                         <div class="card-header">
                             <span class="card-title">Diagnostics &amp; Reports</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-badge">Active</span>
                         </div>
-                        <span class="card-path">/api/v1/lab-orders</span>
-                        <p class="card-desc">Lab orders, sample barcode tracking, result entry, and authorized report review and publishing.</p>
+                        <span class="card-path">/api/v1/diagnostics</span>
+                        <p class="card-desc">Lab orders, sample barcode tracking, result entry, private report upload/download, and approval workflow.</p>
                     </div>
 
                     <div class="api-card">
                         <div class="card-header">
-                            <span class="card-title">Invoices &amp; Payments</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-title">Billing &amp; Refunds</span>
+                            <span class="card-badge">Active</span>
                         </div>
-                        <span class="card-path">/api/v1/invoices</span>
-                        <p class="card-desc">Consultation and diagnostic billing, discounts, partial payments, outstanding balances, and refunds.</p>
+                        <span class="card-path">/api/v1/billing</span>
+                        <p class="card-desc">Invoices, discounts, partial payments with idempotency, separation-of-duties refunds, and financial reports.</p>
                     </div>
 
                     <div class="api-card">
                         <div class="card-header">
                             <span class="card-title">Notifications &amp; Audit Logs</span>
-                            <span class="card-badge planned">Planned</span>
+                            <span class="card-badge">Active</span>
                         </div>
-                        <span class="card-path">/api/v1/audit-logs</span>
-                        <p class="card-desc">Schedule-change and report-ready alerts plus immutable accountability logs for sensitive operations.</p>
+                        <span class="card-path">/api/v1/notifications &middot; /audit-logs</span>
+                        <p class="card-desc">In-app alerts for schedule/report events plus immutable admin-only accountability logs.</p>
                     </div>
                 </div>
             </section>

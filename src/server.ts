@@ -9,6 +9,7 @@ let server: Server;
 async function main() {
     try {
         await prisma.$connect();
+        await prisma.$queryRaw`SELECT 1`;
         console.log("PostgreSQL connected via Prisma.");
 
         server = http.createServer(app);
@@ -41,6 +42,7 @@ const shutdown = (error?: unknown, exitCode = 1, signal?: string) => {
     };
 
     if (server && server.listening) {
+        server.closeAllConnections?.();
         server.close(() => {
             console.log("HTTP server closed.");
             void disconnectAndExit();
@@ -49,7 +51,7 @@ const shutdown = (error?: unknown, exitCode = 1, signal?: string) => {
         setTimeout(() => {
             console.error("Forcefully exiting.");
             process.exit(exitCode);
-        }, 5000);
+        }, 5000).unref();
     } else {
         void disconnectAndExit();
     }

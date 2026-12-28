@@ -224,6 +224,7 @@ const handlePrismaError = (err: PrismaLikeError): TGenericErrorResponse => {
             };
         }
 
+        case "P1000":
         case "P1001":
         case "P1002":
         case "P1008":
@@ -231,7 +232,7 @@ const handlePrismaError = (err: PrismaLikeError): TGenericErrorResponse => {
             return {
                 statusCode: httpStatus.SERVICE_UNAVAILABLE,
                 message: "Database is temporarily unavailable. Please try again shortly.",
-                errorSources: [{ path: "", message: "Database connection error." }],
+                errorSources: [{ path: "", message: "Database connection or authentication error." }],
             };
         }
 

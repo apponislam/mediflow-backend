@@ -42,8 +42,11 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next): void =>
         message = "Invalid authentication token.";
         errorSources = [{ path: "authorization", message }];
     } else if (err?.name === "MulterError") {
-        statusCode = httpStatus.BAD_REQUEST;
-        message = err.message || "File upload error.";
+        statusCode = err.code === "LIMIT_FILE_SIZE" ? httpStatus.REQUEST_ENTITY_TOO_LARGE : httpStatus.BAD_REQUEST;
+        message =
+            err.code === "LIMIT_FILE_SIZE"
+                ? "File is too large. Please upload a smaller file."
+                : err.message || "File upload error.";
         errorSources = [{ path: err.field || "file", message }];
     } else if (err instanceof SyntaxError && "status" in err && (err as { status?: number }).status === 400) {
         statusCode = httpStatus.BAD_REQUEST;

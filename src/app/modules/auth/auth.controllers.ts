@@ -210,13 +210,28 @@ const deleteAccount = catchAsync(async (req: Request, res: Response) => {
     });
 });
 
+const createStaff = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) {
+        throw new ApiError(httpStatus.UNAUTHORIZED, "Authentication required.");
+    }
+
+    const result = await authServices.createStaffUser(req.body, req.user, req.ip);
+
+    sendResponse(res, {
+        statusCode: httpStatus.CREATED,
+        success: true,
+        message: "Staff account created successfully.",
+        data: result,
+    });
+});
+
 const deleteUserByAdmin = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) {
         throw new ApiError(httpStatus.UNAUTHORIZED, "Authentication required.");
     }
 
     const userId = req.params.userId as string;
-    await authServices.deleteUser(userId, req.user.id, req.ip);
+    await authServices.deleteUser(userId, req.user.id, req.ip, req.user.role);
 
     sendResponse(res, {
         statusCode: httpStatus.OK,
@@ -241,5 +256,6 @@ export const authControllers = {
     updateEmail,
     verifyNewEmail,
     deleteAccount,
+    createStaff,
     deleteUserByAdmin,
 };

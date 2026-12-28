@@ -20,6 +20,7 @@ import { authValidation } from "./auth.validation";
 type RegisterInput = z.infer<typeof authValidation.registerSchema>;
 type LoginInput = z.infer<typeof authValidation.loginSchema>;
 type UpdateProfileInput = z.infer<typeof authValidation.updateProfileSchema>;
+type CreateStaffInput = z.infer<typeof authValidation.createStaffSchema>;
 
 type ActionTokenPayload = {
     id: string;
@@ -536,14 +537,53 @@ const verifyNewEmail = async (token: string, ipAddress?: string) => {
     return updated;
 };
 
-const deleteUser = async (targetUserId: string, actorId?: string, ipAddress?: string) => {
+const createStaffUser = async (data: CreateStaffInput, actor: AuthUser, ipAddress?: string) => {
+    if (data.role === "ADMIN" && actor.role !== "SUPER_ADMIN") {
+        throw new ApiError(httpStatus.FORBIDDEN, "Only a SUPER_ADMIN can create ADMIN accounts.");
+    }
+
+    const hashedPassword = await bcrypt.hash(data.password, config.bcrypt_salt_rounds);
+
+    const created = await prisma.user.create({
+        data: {
+            name: data.name,
+            email: data.email,
+            phone: data.phone,
+            password: hashedPassword,
+            role: data.role,
+            status: "ACTIVE",
+            branchId: data.branchId,
+            isEmailVerified: true,
+        },
+        select: safeUserSelect,
+    });
+
+    await auditLogServices.createAuditLog({
+        userId: actor.id,
+        branchId: data.branchId ?? actor.branchId,
+        action: "CREATE",
+        entity: "User",
+        entityId: created.id,
+        newValues: { email: created.email, role: created.role, branchId: created.branchId },
+        reason: "Admin created staff account",
+        ipAddress,
+    });
+
+    return created;
+};
+
+const deleteUser = async (targetUserId: string, actorId?: string, ipAddress?: string, actorRole?: AuthUser["role"]) => {
     const existing = await prisma.user.findFirst({
         where: { id: targetUserId, isDeleted: false },
-        select: { id: true, branchId: true, email: true },
+        select: { id: true, branchId: true, email: true, role: true },
     });
 
     if (!existing) {
         throw new ApiError(httpStatus.NOT_FOUND, "User not found.");
+    }
+
+    if (actorRole === "ADMIN" && (existing.role === "SUPER_ADMIN" || existing.role === "ADMIN")) {
+        throw new ApiError(httpStatus.FORBIDDEN, "Admins cannot delete SUPER_ADMIN or ADMIN accounts.");
     }
 
     const deleted = await prisma.user.update({
@@ -580,5 +620,6 @@ export const authServices = {
     changePassword,
     requestEmailUpdate,
     verifyNewEmail,
+    createStaffUser,
     deleteUser,
 };

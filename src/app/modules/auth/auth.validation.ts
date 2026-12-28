@@ -49,6 +49,15 @@ const resendEmailUpdateSchema = z.object({
     password: z.string().min(1, "Password is required"),
 });
 
+const createStaffSchema = z.object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().toLowerCase().email("Please enter a valid email address"),
+    password: z.string().min(8, "Password must be at least 8 characters").max(128),
+    phone: z.string().trim().min(7).max(30).optional(),
+    role: z.enum(["ADMIN", "RECEPTIONIST", "LAB_TECHNICIAN", "LAB_MANAGER", "ACCOUNTANT"]),
+    branchId: z.string().uuid().optional(),
+});
+
 export const authValidation = {
     registerSchema,
     loginSchema,
@@ -60,4 +69,5 @@ export const authValidation = {
     changePasswordSchema,
     updateEmailSchema,
     resendEmailUpdateSchema,
+    createStaffSchema,
 };

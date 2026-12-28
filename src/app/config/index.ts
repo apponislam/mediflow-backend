@@ -17,6 +17,10 @@ const envSchema = z.object({
 
     CLIENT_URL: z.string().url().default("http://localhost:3000"),
 
+    UPLOAD_DIR: z.string().min(1).default("uploads"),
+    MAX_REPORT_SIZE_MB: z.coerce.number().int().min(1).max(50).default(10),
+    MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(20).default(5),
+
     JWT_ACCESS_SECRET: z.string().min(16, "JWT_ACCESS_SECRET must be at least 16 characters"),
     JWT_ACCESS_EXPIRE: z.string().default("1d"),
     JWT_REFRESH_SECRET: z.string().min(16, "JWT_REFRESH_SECRET must be at least 16 characters"),
@@ -61,6 +65,12 @@ const config = {
     bcrypt_salt_rounds: env.BCRYPT_SALT_ROUNDS,
 
     client_url: env.CLIENT_URL,
+
+    upload: {
+        dir: env.UPLOAD_DIR,
+        max_report_size_mb: env.MAX_REPORT_SIZE_MB,
+        max_image_size_mb: env.MAX_IMAGE_SIZE_MB,
+    },
 
     jwt_access_secret: env.JWT_ACCESS_SECRET,
     jwt_access_expire: env.JWT_ACCESS_EXPIRE,

@@ -27,6 +27,13 @@ router.post("/update-email", auth, validateRequest(authValidation.updateEmailSch
 router.delete("/me", auth, authControllers.deleteAccount);
 
 // Admin only routes
+router.post(
+    "/staff",
+    auth,
+    authorize(["SUPER_ADMIN", "ADMIN"]),
+    validateRequest(authValidation.createStaffSchema),
+    authControllers.createStaff
+);
 router.delete("/:userId", auth, authorize(["SUPER_ADMIN", "ADMIN"]), authControllers.deleteUserByAdmin);
 
 export const authRoutes = router;
