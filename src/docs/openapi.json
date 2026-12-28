@@ -26,6 +26,7 @@
     { "name": "Diagnostics", "description": "Test catalog, lab orders, sample barcodes, private report uploads & approvals" },
     { "name": "Billing", "description": "Invoices, discounts, partial payments, refunds & financial summaries" },
     { "name": "Notifications", "description": "Per-user in-app notifications" },
+    { "name": "Dashboard", "description": "Executive KPI cards, branch breakdown & recent activity" },
     { "name": "Audit Logs", "description": "Immutable, read-only accountability logs (admin only)" }
   ],
   "components": {
@@ -1006,6 +1007,22 @@
         "security": [{ "bearerAuth": [] }],
         "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
         "responses": { "200": { "description": "Marked read" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      }
+    },
+    "/api/v1/dashboard/overview": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Get dashboard KPI overview, finance totals, branch breakdown & recent audit events",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "branchId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date", "example": "2026-12-29" } }
+        ],
+        "responses": {
+          "200": { "description": "Dashboard overview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SuccessEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
       }
     },
     "/api/v1/audit-logs": {

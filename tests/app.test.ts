@@ -67,6 +67,7 @@ test("protected endpoints reject unauthenticated requests with 401", async () =>
     const protectedPaths = [
         "/api/v1/auth/me",
         "/api/v1/audit-logs",
+        "/api/v1/dashboard/overview",
         "/api/v1/billing/summary",
         "/api/v1/diagnostics/my-reports",
         "/api/v1/notifications",
