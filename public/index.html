@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>MediFlow | Healthcare &amp; Diagnostic Backend Engine</title>
+
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23134a42%22/><text y=%22.72em%22 x=%2250%25%22 text-anchor=%22middle%22 font-size=%2252%22 font-weight=%22800%22 fill=%22%23faf9f6%22 font-family=%22Outfit, sans-serif%22>MF</text></svg>" />
+
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+        <style>
+            :root {
+                --brand: #134a42;
+                --brand-soft: rgba(19, 74, 66, 0.08);
+                --brand-glow: rgba(19, 74, 66, 0.22);
+                --brand-border: rgba(19, 74, 66, 0.14);
+                --bg: #faf9f6;
+                --surface: rgba(255, 255, 255, 0.82);
+                --text-main: #134a42;
+                --text-body: #2d443f;
+                --text-dim: #5c706b;
+                --success: #134a42;
+                --planned-text: #6b7280;
+                --planned-bg: rgba(107, 114, 128, 0.08);
+            }
+
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: "Outfit", sans-serif;
+                background-color: var(--bg);
+                color: var(--text-main);
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                overflow-x: hidden;
+                padding: 3rem 1.5rem;
+            }
+
+            /* Subtle Botanical Ambient Background */
+            .mesh-container {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                z-index: -1;
+                overflow: hidden;
+            }
+
+            .mesh-blob {
+                position: absolute;
+                width: 560px;
+                height: 560px;
+                border-radius: 50%;
+                filter: blur(130px);
+                opacity: 0.09;
+                animation: float 26s infinite alternate ease-in-out;
+            }
+
+            .blob-1 {
+                background: #134a42;
+                top: -12%;
+                left: -10%;
+            }
+            .blob-2 {
+                background: #1f6b5f;
+                bottom: -15%;
+                right: -10%;
+                animation-delay: -8s;
+            }
+            .blob-3 {
+                background: #134a42;
+                top: 32%;
+                left: 25%;
+                width: 380px;
+                height: 380px;
+                opacity: 0.05;
+                animation-delay: -14s;
+            }
+
+            @keyframes float {
+                from {
+                    transform: translate(0, 0) scale(1);
+                }
+                to {
+                    transform: translate(6%, 6%) scale(1.1);
+                }
+            }
+
+            .content-wrapper {
+                width: 100%;
+                max-width: 900px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 3.25rem;
+                z-index: 1;
+            }
+
+            /* Logo Section */
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+            }
+
+            .brand-mark {
+                width: 44px;
+                height: 44px;
+                background: var(--brand);
+                color: var(--bg);
+                border-radius: 12px;
+                box-shadow: 0 10px 24px var(--brand-glow);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 800;
+                font-size: 1.25rem;
+                letter-spacing: -0.04em;
+            }
+
+            .brand-name {
+                font-size: 1.55rem;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--brand);
+            }
+
+            /* Main Status Section */
+            .hero {
+                text-align: center;
+            }
+
+            .status-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.7rem;
+                padding: 0.55rem 1.25rem;
+                background: var(--brand-soft);
+                border: 1px solid var(--brand-border);
+                border-radius: 100px;
+                margin-bottom: 1.5rem;
+                font-weight: 700;
+                font-size: 0.78rem;
+                letter-spacing: 0.08em;
+                color: var(--brand);
+            }
+
+            .pulse {
+                width: 8px;
+                height: 8px;
+                background: var(--brand);
+                border-radius: 50%;
+                box-shadow: 0 0 12px var(--brand-glow);
+                animation: pulse 2s infinite;
+            }
+
+            @keyframes pulse {
+                0% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+                50% {
+                    transform: scale(1.35);
+                    opacity: 0.45;
+                }
+                100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+            }
+
+            h1 {
+                font-size: clamp(3rem, 9vw, 5.5rem);
+                font-weight: 800;
+                line-height: 0.98;
+                letter-spacing: -0.04em;
+                margin-bottom: 1.15rem;
+                color: var(--brand);
+            }
+
+            .hero p {
+                color: var(--text-dim);
+                font-size: 1.08rem;
+                max-width: 580px;
+                margin: 0 auto;
+                line-height: 1.65;
+            }
+
+            /* Info Bar Grid */
+            .info-bar {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 1.5rem;
+                padding: 1.85rem 2rem;
+                background: var(--surface);
+                backdrop-filter: blur(18px);
+                border: 1px solid var(--brand-border);
+                border-radius: 20px;
+                box-shadow: 0 8px 30px rgba(19, 74, 66, 0.05);
+            }
+
+            .info-item {
+                display: flex;
+                flex-direction: column;
+                gap: 0.35rem;
+            }
+
+            .info-item label {
+                font-size: 0.68rem;
+                text-transform: uppercase;
+                color: var(--text-dim);
+                font-weight: 700;
+                letter-spacing: 0.1em;
+            }
+
+            .info-item span {
+                font-size: 1.1rem;
+                font-weight: 700;
+                color: var(--text-main);
+            }
+
+            #running-time {
+                font-family: monospace;
+                color: var(--brand);
+                font-weight: 700;
+            }
+
+            /* APIs Grid System */
+            .api-section {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 1.4rem;
+            }
+
+            .section-title {
+                font-size: 1rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--brand);
+                border-left: 3px solid var(--brand);
+                padding-left: 0.75rem;
+            }
+
+            .api-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1.15rem;
+                width: 100%;
+            }
+
+            .api-card {
+                background: var(--surface);
+                border: 1px solid var(--brand-border);
+                border-radius: 18px;
+                padding: 1.45rem;
+                display: flex;
+                flex-direction: column;
+                gap: 0.7rem;
+                transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            }
+
+            .api-card:hover {
+                transform: translateY(-3px);
+                border-color: rgba(19, 74, 66, 0.32);
+                box-shadow: 0 12px 28px rgba(19, 74, 66, 0.08);
+            }
+
+            .card-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 0.5rem;
+            }
+
+            .card-title {
+                font-weight: 700;
+                font-size: 1.02rem;
+                color: var(--text-main);
+            }
+
+            .card-badge {
+                font-size: 0.65rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--success);
+                background: var(--brand-soft);
+                border: 1px solid var(--brand-border);
+                padding: 0.22rem 0.6rem;
+                border-radius: 100px;
+                white-space: nowrap;
+            }
+
+            .card-badge.planned {
+                color: var(--planned-text);
+                background: var(--planned-bg);
+                border-color: rgba(107, 114, 128, 0.18);
+            }
+
+            .card-path {
+                font-family: monospace;
+                font-size: 0.78rem;
+                color: var(--brand);
+                background: var(--brand-soft);
+                padding: 0.32rem 0.7rem;
+                border-radius: 8px;
+                align-self: flex-start;
+                border: 1px solid var(--brand-border);
+            }
+
+            .card-desc {
+                font-size: 0.85rem;
+                color: var(--text-body);
+                line-height: 1.55;
+            }
+
+            /* Footer */
+            footer {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.45rem;
+                color: var(--text-dim);
+                font-size: 0.76rem;
+                font-weight: 500;
+                padding-top: 2rem;
+                border-top: 1px solid var(--brand-border);
+                width: 100%;
+            }
+
+            /* Responsive Adjustments */
+            @media (max-width: 768px) {
+                body {
+                    padding: 2.5rem 1rem;
+                }
+                .content-wrapper {
+                    gap: 2.25rem;
+                }
+                .info-bar {
+                    grid-template-columns: 1fr;
+                    gap: 1.15rem;
+                    padding: 1.4rem;
+                    text-align: center;
+                }
+                .info-item {
+                    align-items: center;
+                }
+                .api-grid {
+                    grid-template-columns: 1fr;
+                    gap: 0.95rem;
+                }
+                h1 {
+                    font-size: 3.25rem;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="mesh-container">
+            <div class="mesh-blob blob-1"></div>
+            <div class="mesh-blob blob-2"></div>
+            <div class="mesh-blob blob-3"></div>
+        </div>
+
+        <div class="content-wrapper">
+            <header class="brand">
+                <div class="brand-mark">MF</div>
+                <div class="brand-name">MediFlow</div>
+            </header>
+
+            <main class="hero">
+                <div class="status-badge">
+                    <div class="pulse"></div>
+                    ENGINE_OPERATIONAL
+                </div>
+                <h1>Live.</h1>
+                <p>Multi-branch healthcare &amp; diagnostic center API engine powering the MediFlow platform.</p>
+            </main>
+
+            <div class="info-bar">
+                <div class="info-item">
+                    <label>Environment</label>
+                    <span>{{NODE_ENV}}</span>
+                </div>
+                <div class="info-item">
+                    <label>Network Port</label>
+                    <span>{{PORT}}</span>
+                </div>
+                <div class="info-item">
+                    <label>Server Time</label>
+                    <span id="running-time">00:00:00</span>
+                </div>
+            </div>
+
+            <section class="api-section">
+                <h2 class="section-title">API Services</h2>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Health Check</span>
+                            <span class="card-badge">Active</span>
+                        </div>
+                        <span class="card-path">/health</span>
+                        <p class="card-desc">Service status, runtime environment, and live server timestamp for uptime monitoring.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Authentication &amp; Identity</span>
+                            <span class="card-badge">Active</span>
+                        </div>
+                        <span class="card-path">/api/v1/auth</span>
+                        <p class="card-desc">Patient registration, RBAC login, JWT refresh, email verification, password reset, and profile management.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Branches &amp; Patients</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/branches</span>
+                        <p class="card-desc">Multi-branch management and unified patient records with a single global medical record number.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Doctors &amp; Schedules</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/doctors</span>
+                        <p class="card-desc">Doctor profiles, recurring weekly schedules, and single-date emergency schedule exceptions.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Appointments &amp; Queue</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/appointments</span>
+                        <p class="card-desc">Double-booking-safe slot reservations, rescheduling, and real-time queue serial and wait-time tracking.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Diagnostics &amp; Reports</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/lab-orders</span>
+                        <p class="card-desc">Lab orders, sample barcode tracking, result entry, and authorized report review and publishing.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Invoices &amp; Payments</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/invoices</span>
+                        <p class="card-desc">Consultation and diagnostic billing, discounts, partial payments, outstanding balances, and refunds.</p>
+                    </div>
+
+                    <div class="api-card">
+                        <div class="card-header">
+                            <span class="card-title">Notifications &amp; Audit Logs</span>
+                            <span class="card-badge planned">Planned</span>
+                        </div>
+                        <span class="card-path">/api/v1/audit-logs</span>
+                        <p class="card-desc">Schedule-change and report-ready alerts plus immutable accountability logs for sensitive operations.</p>
+                    </div>
+                </div>
+            </section>
+
+            <footer>
+                <p>&copy; <span id="year"></span> MEDIFLOW PLATFORM</p>
+                <p style="opacity: 0.7; font-size: 0.7rem">BUILD_STABLE: 1.0.0</p>
+            </footer>
+        </div>
+
+        <script>
+            document.getElementById("year").textContent = new Date().getFullYear();
+
+            function updateClock() {
+                const now = new Date();
+                const h = now.getHours().toString().padStart(2, "0");
+                const m = now.getMinutes().toString().padStart(2, "0");
+                const s = now.getSeconds().toString().padStart(2, "0");
+                document.getElementById("running-time").textContent = `${h}:${m}:${s}`;
+            }
+
+            updateClock();
+            setInterval(updateClock, 1000);
+        </script>
+    </body>
+</html>

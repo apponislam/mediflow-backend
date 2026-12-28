@@ -1,0 +1,122 @@
+A Growing Healthcare & Diagnostic Center Business
+Imagine a growing healthcare and diagnostic business that started with a simple mission of making quality healthcare services more accessible, convenient, and affordable for everyone.
+
+Initially, the business operated through a single diagnostic center with a small team of doctors, receptionists, laboratory technicians, and administrative staff. Most daily activities were managed manually through phone calls, spreadsheets, and handwritten records.
+
+Over the past few years, the business has grown significantly. It now operates multiple branches, works with dozens of doctors, and serves thousands of patients every month.
+
+Patients regularly visit these centers to consult doctors, undergo diagnostic tests, collect medical reports, and receive follow-up treatment.
+
+Initially, everything seemed to work well. As the number of patients, employees, and daily operations increased, however, the business started facing several challenges.
+
+Patients often struggle to find available doctors and schedule appointments. Some travel long distances only to discover that their preferred doctor is unavailable. Others experience unexpectedly long waiting times despite having confirmed appointments.
+
+There have also been situations where multiple patients received appointments for the same available slot, creating confusion for both patients and staff.
+
+During busy hours, patients frequently approach the reception desk to ask about their current serial number, how many patients are waiting ahead of them, and when they can expect to see their doctor.
+
+Some patients leave the waiting area temporarily and miss their appointments because they have no convenient way to monitor the progress of the queue.
+
+Doctors occasionally change their schedules due to emergencies or personal commitments. Unfortunately, these changes are not always communicated to patients on time. Receptionists often have to contact affected patients individually, creating additional operational pressure.
+
+The diagnostic department is experiencing similar difficulties.
+
+Patients frequently contact the center to check whether their test reports are ready. Sometimes reports are completed but remain undelivered because patients have not been informed. Others have difficulty accessing their previous reports and must physically visit the center to collect them again.
+
+Meanwhile, laboratory staff struggle to track the progress of individual samples, manage pending tests, and coordinate with authorized personnel responsible for reviewing and approving reports.
+
+The situation becomes even more complicated when multiple employees work on the same information simultaneously. Important records are sometimes modified unintentionally, and management struggles to determine who made those changes and why.
+
+The finance department is also facing challenges in managing consultation fees, diagnostic charges, discounts, partial payments, outstanding balances, and refunds. Generating accurate financial reports requires significant manual effort.
+
+As the business expands across multiple branches, maintaining consistent patient information becomes increasingly difficult. Patients visiting different branches sometimes have to register again because their previous records cannot be located.
+
+The management team wants a clearer understanding of daily operations, patient activity, doctor availability, diagnostic performance, and branch-wise business performance without relying on manually prepared reports.
+
+There are also growing concerns about patient privacy, unauthorized access to sensitive information, data accuracy, and the organization's ability to accommodate future growth.
+
+These challenges are gradually affecting patient satisfaction, employee productivity, operational efficiency, and the overall reputation of the business.
+
+Management understands that simply hiring more employees or introducing additional features is not the answer. What the business really needs is a reliable, secure, efficient, and meaningful digital experience that patients, doctors, and internal teams can depend on every day.
+
+Your Challenge
+We are not giving you a predefined list of features, user roles, database schemas, API endpoints, or telling you exactly what to develop.
+
+Instead, we want to understand how you approach real-world problems.
+
+Analyze the business scenario, identify the problems you believe deserve the most attention, and demonstrate how you would address them through a functional full-stack web application.
+
+Think beyond simply creating attractive user interfaces, developing CRUD APIs, or connecting a database.
+
+Consider the overall user experience, system architecture, reliability, performance, security, data integrity, scalability, and the practical challenges of operating a healthcare business in real-world conditions.
+
+Think about how your application should behave when multiple users perform actions simultaneously, when information changes unexpectedly, when an operation fails halfway through, or when users need immediate updates without repeatedly refreshing their screens.
+
+Consider how time-sensitive operations should be handled, how repetitive activities could be automated, and how different departments could work together while maintaining accurate and consistent information.
+
+Think about how the system should protect sensitive information, prevent unauthorized activities, maintain accountability, and recover from unexpected failures.
+
+You are free to determine which problems should be prioritized, how different users should interact with the system, and how the underlying business processes should work.
+
+You are encouraged to make reasonable business assumptions wherever necessary. However, you should be able to explain and justify your decisions.
+
+You are not expected to solve every problem described in this scenario.
+
+We encourage you to identify the most important business challenges, prioritize them, and deliver a focused, functional solution. The depth, reliability, and quality of your implementation will be more important than the number of features you develop.
+
+We are interested in your thinking, technical decisions, problem-solving abilities, and the quality of the solution you deliver.
+
+Technical Information
+Technology	Requirements
+Frontend	React.js / Next.js
+Backend	Node.js / Express.js / NestJS / Django
+Database	PostgreSQL / MySQL
+API	REST API / GraphQL
+Version Control	Git & GitHub
+Deployment	Your preferred hosting platform
+You are free to make your own technical and architectural decisions within the above technology stack.
+
+You may introduce additional technologies, libraries, frameworks, infrastructure, and architectural patterns wherever you believe they provide meaningful business value.
+
+Every technical decision should have a clear purpose, and you should be prepared to explain its benefits, limitations, and trade-offs.
+
+Your solution must include a functional frontend, a working backend, and a persistent database. Core business logic, data validation, and access control must be appropriately handled on the server side.
+
+You may use simulated third-party services and realistic sample data wherever necessary. Paid external services are not required.
+
+All patient information, medical records, and diagnostic reports used in the application must be fictional.
+
+Engineering Practices
+Please maintain production-grade Git and GitHub practices throughout the development process, including:
+
+Meaningful and consistent commit history.
+Clean, readable, and maintainable code.
+Clear project structure and separation of responsibilities.
+Appropriate environment configuration.
+Secure handling of credentials and sensitive information.
+Proper error handling and validation.
+Relevant automated tests for critical business logic.
+Clear documentation and setup instructions.
+We are particularly interested in how you handle unexpected situations, edge cases, and potential failures within your chosen solution.
+
+Submission
+Please submit:
+
+Your GitHub repository link(s), including both frontend and backend source code.
+A live, deployed version of the application.
+Any necessary instructions to set up and run the application locally.
+API documentation using Swagger, Postman, or an equivalent tool.
+Demo credentials for the different user roles implemented in your solution.
+A database schema or Entity Relationship Diagram (ERD).
+Instructions for running the automated tests.
+A short explanation (as a Google Doc) covering:
+Your understanding of the business challenges.
+The problems you identified and prioritized.
+Your proposed solution and reasoning.
+Important technical and architectural decisions.
+Business assumptions and trade-offs.
+How your solution addresses the selected business challenges.
+Known limitations and potential future improvements.
+The deadline for submission is 29 December 2026.
+
+We are not looking for the biggest application, the most complicated archite
