@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 const createTestSchema = z.object({
-    code: z.string().trim().min(2).max(30).toUpperCase(),
+    code: z.preprocess(
+        (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+        z.string().trim().min(2).max(30).toUpperCase().optional()
+    ),
     name: z.string().trim().min(2).max(150),
     category: z.string().trim().max(100).optional(),
     sampleType: z.string().trim().max(80).optional(),

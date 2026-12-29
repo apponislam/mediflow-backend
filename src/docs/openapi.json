@@ -278,9 +278,9 @@
       },
       "CreateDiagnosticTestRequest": {
         "type": "object",
-        "required": ["code", "name", "price"],
+        "required": ["name", "price"],
         "properties": {
-          "code": { "type": "string", "example": "CBC" },
+          "code": { "type": "string", "example": "CBC", "description": "Optional. Auto-generated from test name if omitted (e.g. COM-01)." },
           "name": { "type": "string", "example": "Complete Blood Count" },
           "category": { "type": "string", "example": "Hematology" },
           "sampleType": { "type": "string", "example": "Blood (EDTA)" },

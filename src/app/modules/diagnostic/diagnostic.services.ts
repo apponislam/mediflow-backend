@@ -30,10 +30,33 @@ const generateCode = (prefix: string) => {
 // TEST CATALOG
 // ============================================================================
 
+const generateUniqueTestCode = async (name: string): Promise<string> => {
+    const prefix =
+        name
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .toUpperCase()
+            .slice(0, 3)
+            .padEnd(3, "X") || "TST";
+
+    for (let num = 1; num <= 999; num++) {
+        const candidate = `${prefix}-${String(num).padStart(2, "0")}`;
+        const existing = await prisma.diagnosticTest.findUnique({
+            where: { code: candidate },
+            select: { id: true },
+        });
+        if (!existing) {
+            return candidate;
+        }
+    }
+
+    throw new ApiError(httpStatus.INTERNAL_SERVER_ERROR, "Could not generate a unique test code.");
+};
+
 const createTest = async (data: CreateTestInput, actor: AuthUser, ipAddress?: string) => {
+    const code = data.code || (await generateUniqueTestCode(data.name));
     const test = await prisma.diagnosticTest.create({
         data: {
-            code: data.code,
+            code,
             name: data.name,
             category: data.category,
             sampleType: data.sampleType,
