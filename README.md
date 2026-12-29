@@ -714,7 +714,7 @@ npm start
 
 Startup automatically seeds **4 demo branches** (`MediFlow Dhanmondi`, `Mirpur`, `Uttara`, `Chattogram` — auto-generated codes `MED-01` to `MED-04`) and **12 active, email-verified accounts**.
 
-Default password: **`Demo@1234`** *(all data is fictional)*
+Default password: **`Demo@1234`** *(all data is fictional; the real `SUPER_ADMIN` password from `.env` is intentionally excluded from GitHub — use `admin@mediflow.com` / `Demo@1234` for admin testing)*
 
 | Role | Name | Email | Branch |
 | --- | --- | --- | --- |
