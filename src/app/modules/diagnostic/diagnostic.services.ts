@@ -30,7 +30,7 @@ const generateCode = (prefix: string) => {
 // TEST CATALOG
 // ============================================================================
 
-const generateUniqueTestCode = async (name: string): Promise<string> => {
+export const generateUniqueTestCode = async (name: string): Promise<string> => {
     const prefix =
         name
             .replace(/[^a-zA-Z0-9]/g, "")

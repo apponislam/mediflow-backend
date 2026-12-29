@@ -5,6 +5,7 @@ import prisma from "./app/lib/prisma";
 import { seedAdmin } from "./app/modules/auth/auth.seed";
 import { seedDemoStaff } from "./app/modules/auth/staff.seed";
 import { seedBranches } from "./app/modules/branch/branch.seed";
+import { seedDiagnosticTests } from "./app/modules/diagnostic/diagnostic.seed";
 
 let server: Server;
 
@@ -19,6 +20,7 @@ async function main() {
         await seedAdmin();
         await seedBranches();
         await seedDemoStaff();
+        await seedDiagnosticTests();
 
         server.listen(config.port, config.ip, () => {
             console.log(`MediFlow API listening on http://${config.ip}:${config.port}`);
