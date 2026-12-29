@@ -1,36 +1,91 @@
-# MediFlow Backend — Multi-Branch Healthcare & Diagnostic Center API
+<div align="center">
 
-Production-grade REST API built with **Node.js**, **Express 5**, **TypeScript 6**, **PostgreSQL**, **Prisma 7**, and **Zod** for managing a growing multi-branch healthcare & diagnostic center.
+# MediFlow Backend
+
+**Multi-Branch Healthcare & Diagnostic Center REST API**
+
+Built with **Node.js**, **Express 5**, **TypeScript 6**, **PostgreSQL**, **Prisma 7**, and **Zod**
+
+![Node.js](https://img.shields.io/badge/Node.js-24+-134a42?style=for-the-badge&logo=node.js&logoColor=faf9f6)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-134a42?style=for-the-badge&logo=typescript&logoColor=faf9f6)
+![Express](https://img.shields.io/badge/Express-5.3-134a42?style=for-the-badge&logo=express&logoColor=faf9f6)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-134a42?style=for-the-badge&logo=postgresql&logoColor=faf9f6)
+![Prisma](https://img.shields.io/badge/Prisma-7.10-134a42?style=for-the-badge&logo=prisma&logoColor=faf9f6)
+![Tests](https://img.shields.io/badge/Tests-14%20passing-134a42?style=for-the-badge)
+
+[**Live Frontend**](https://mediflow.apponislam.top) · [**Live API**](https://mediflowapi.apponislam.top) · [**Swagger UI**](https://mediflowapi.apponislam.top/api/docs) · [**OpenAPI JSON**](https://mediflowapi.apponislam.top/api/docs/openapi.json) · [**Health Check**](https://mediflowapi.apponislam.top/health)
+
+</div>
 
 ---
 
-## Business Challenges Solved
+## Table of Contents
 
-| Operational problem | How MediFlow solves it |
-| --- | --- |
-| Patients re-registering at every branch | Unified global `Patient` record with unique `patientCode` (`MF-YYYY-XXXXXXXX`) + duplicate name/phone check across branches |
-| Double-booked appointment slots | PostgreSQL `UNIQUE` constraint on `Appointment.activeSlotKey` (set to `NULL` on cancel/reschedule/no-show so slots reopen immediately) |
-| Long waits & patients missing turns | Live `QueueEntry` board per branch/doctor/date with current serving serial, ahead count, and dynamic ETA (`avgConsultMinutes`) |
-| Unannounced emergency doctor schedule changes | `ScheduleException` overrides auto-create in-app `Notification` records and email every affected patient via `sendScheduleChangedEmail` |
-| Undelivered or inaccessible lab reports | End-to-end sample barcode tracking, approval workflow, private PDF/image upload, authenticated patient download, and report-ready alerts |
-| Concurrent edits & lack of accountability | Optimistic locking (`version` field) on contested records + append-only, read-only `AuditLog` tracking `CREATE`, `UPDATE`, `DELETE`, `APPROVE`, `REJECT`, `PAYMENT`, `REFUND`, and `ACCESS_SENSITIVE` |
-| Partial payments, balances, discounts & refunds | Decimal-safe `Invoice` / `Payment` / `Refund` ledger with `idempotencyKey`, overpayment guard, separation of duties, and branch-wise financial summaries |
-| Patient privacy & unauthorized access | UUID primary keys, strict RBAC (`8` roles), ownership checks, private report storage outside `express.static`, and path-traversal protection |
+- [Live Deployment](#-live-deployment)
+- [What MediFlow Solves](#-what-mediflow-solves)
+- [System Architecture](#-system-architecture)
+- [End-to-End Business Workflow](#-end-to-end-business-workflow)
+- [Database Schema & Full ERD](#-database-schema--full-erd)
+- [Role-Based Access Matrix](#-role-based-access-matrix)
+- [Security, Concurrency & Reliability](#-security-concurrency--reliability)
+- [API Reference (71 Routes)](#-api-reference-71-routes)
+- [Project Structure](#-project-structure)
+- [Quick Start (Local Setup)](#-quick-start-local-setup)
+- [Environment Variables](#-environment-variables)
+- [Demo Accounts](#-demo-accounts)
+- [Automated Testing](#-automated-testing)
+- [Known Limitations & Roadmap](#-known-limitations--roadmap)
 
 ---
 
-## Tech Stack
+## Live Deployment
 
-| Layer | Technology |
+Hosted securely over automatic HTTPS using **Cloudflare Tunnel** (no exposed router ports required).
+
+| Service | Live URL | Local Origin |
+| --- | --- | --- |
+| **Frontend Web App** | https://mediflow.apponislam.top | `http://localhost:3000` |
+| **Backend REST API** | https://mediflowapi.apponislam.top | `http://localhost:5000` |
+| **Swagger UI (Interactive)** | https://mediflowapi.apponislam.top/api/docs | `http://localhost:5000/api/docs` |
+| **OpenAPI 3.0 JSON (Postman)** | https://mediflowapi.apponislam.top/api/docs/openapi.json | `http://localhost:5000/api/docs/openapi.json` |
+| **Health Endpoint** | https://mediflowapi.apponislam.top/health | `http://localhost:5000/health` |
+
+---
+
+## What MediFlow Solves
+
+| Real-World Problem | MediFlow Solution |
 | --- | --- |
-| Runtime | Node.js (v24+), TypeScript `^6.0.3` |
-| Framework | Express `^5.3.0`, Helmet `^9.0.0`, CORS, Morgan, Cookie-Parser |
-| Database & ORM | PostgreSQL + Prisma `^7.10.1` (`@prisma/client`, `@prisma/adapter-pg`, `pg`) |
-| Validation | Zod `^4.6.7` |
-| Auth & Security | JWT (`HS256` access/refresh/action tokens), `bcrypt` `^6.0.0` |
-| File Uploads | Multer `^2.5.0` (private report storage + strict MIME/extension allowlist) |
-| Email | Nodemailer `^11.4.1` & Resend REST API (`fetch`) with branded HTML templates (`#134a42` / `#faf9f6`) |
-| Ready for scaling | `ioredis` & `bullmq` (optional `REDIS_URL`), `socket.io` installed |
+| Patients re-registering at every branch | Single global `Patient` record (`MF-YYYY-XXXXXXXX`) with duplicate name + phone guard |
+| Double-booked appointment slots | PostgreSQL `UNIQUE` index on `Appointment.activeSlotKey` (cleared to `NULL` on cancel/reschedule/no-show) |
+| Long waits & missed turns | Live `QueueEntry` board with current serving serial, ahead count, and dynamic ETA (`avgConsultMinutes`) |
+| Unannounced doctor schedule changes | Single-date `ScheduleException` overrides auto-notify affected patients in-app + via email |
+| Undelivered or inaccessible lab reports | Shared sample barcodes, separated entry/approval workflow, private report upload, authenticated download & ready alerts |
+| Simultaneous edits & zero accountability | Optimistic locking (`version`) on contested entities + append-only, read-only `AuditLog` |
+| Manual billing, partial payments & refunds | Decimal-safe `Invoice` / `Payment` / `Refund` ledger with `idempotencyKey`, overpayment guard & separation of duties |
+| Sensitive patient data exposure | UUID primary keys, 8-role RBAC, branch-level staff scoping, private report storage & `ACCESS_SENSITIVE` audit logging |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    Client["Next.js Frontend<br/>mediflow.apponislam.top"]
+    CF["Cloudflare Tunnel (HTTPS)"]
+    API["Express 5 API Server<br/>Helmet · CORS · Rate Limiter"]
+    Auth["JWT Auth + RBAC +<br/>Branch Scoping Middleware"]
+    Modules["11 Domain Modules<br/>(Zod Validation · Services · Controllers)"]
+    Prisma["Prisma 7 ORM<br/>(@prisma/adapter-pg)"]
+    PG[("PostgreSQL<br/>20 Models · 20 Enums")]
+    Files["Private Disk Storage<br/>uploads/private/reports/"]
+    Mail["Email Service<br/>Nodemailer / Resend"]
+
+    Client --> CF --> API --> Auth --> Modules
+    Modules --> Prisma --> PG
+    Modules --> Files
+    Modules --> Mail
+```
 
 ---
 
@@ -38,18 +93,18 @@ Production-grade REST API built with **Node.js**, **Express 5**, **TypeScript 6*
 
 ```mermaid
 flowchart LR
-    A["Patient Register / Walk-in<br/>(Unified MRN)"] --> B["Browse Branches &<br/>Doctor Slots"]
+    A["Patient Register / Walk-In<br/>(Unified MRN)"] --> B["Branches &<br/>Doctor Slots"]
     B --> C["Book Appointment<br/>(activeSlotKey UNIQUE)"]
     C --> D["Check-In<br/>(Atomic Serial)"]
-    D --> E["Live Queue Board<br/>(Serial & ETA)"]
+    D --> E["Live Queue<br/>(Serial & ETA)"]
     E --> F["Consultation &<br/>MedicalRecord"]
     F --> G["LabOrder &<br/>Sample Barcode"]
-    G --> H["Report Entry &<br/>Private File Upload"]
-    H --> I["Authorized Review<br/>& Publish"]
-    I --> J["Patient Download<br/>& Report-Ready Alert"]
+    G --> H["Report Entry &<br/>Private Upload"]
+    H --> I["Separate Approval<br/>& Publish"]
+    I --> J["Patient Download<br/>& Alert"]
     C --> K["Invoice &<br/>Partial Payments"]
     G --> K
-    K --> L["Refund Request<br/>& Separate Approval"]
+    K --> L["Refund Request<br/>& Approval"]
     F -.-> M["Immutable AuditLog"]
     I -.-> M
     K -.-> M
@@ -58,7 +113,9 @@ flowchart LR
 
 ---
 
-## Database Schema & Full ERD (20 Models, 20 Enums)
+## Database Schema & Full ERD
+
+> **20 relational models · 20 enums · PostgreSQL · native UUID keys · `Decimal(12, 2)` money fields**
 
 ```mermaid
 erDiagram
@@ -335,19 +392,16 @@ erDiagram
         datetime createdAt
     }
 
-    %% Organization & Identity
     BRANCH ||--o{ USER : "employs"
-    USER ||--o| PATIENT : "links profile"
-    USER ||--o| DOCTOR : "links profile"
+    USER ||--o| PATIENT : "links"
+    USER ||--o| DOCTOR : "links"
 
-    %% Doctor Scheduling
-    DOCTOR ||--o{ DOCTOR_SCHEDULE : "has weekly"
+    DOCTOR ||--o{ DOCTOR_SCHEDULE : "schedules"
     BRANCH ||--o{ DOCTOR_SCHEDULE : "hosts"
-    DOCTOR ||--o{ SCHEDULE_EXCEPTION : "has override"
-    BRANCH ||--o{ SCHEDULE_EXCEPTION : "applies to"
-    USER ||--o{ SCHEDULE_EXCEPTION : "createdBy"
+    DOCTOR ||--o{ SCHEDULE_EXCEPTION : "overrides"
+    BRANCH ||--o{ SCHEDULE_EXCEPTION : "applies"
+    USER ||--o{ SCHEDULE_EXCEPTION : "creates"
 
-    %% Appointments, Queue & Clinical Records
     PATIENT ||--o{ APPOINTMENT : "books"
     DOCTOR ||--o{ APPOINTMENT : "consults"
     BRANCH ||--o{ APPOINTMENT : "hosts"
@@ -360,47 +414,203 @@ erDiagram
     DOCTOR ||--o{ MEDICAL_RECORD : "writes"
     BRANCH ||--o{ MEDICAL_RECORD : "recorded at"
 
-    %% Diagnostics & Sample Tracking
     PATIENT ||--o{ LAB_ORDER : "undergoes"
     BRANCH ||--o{ LAB_ORDER : "processes"
     DOCTOR ||--o{ LAB_ORDER : "orders"
-    USER ||--o{ LAB_ORDER : "createdBy"
+    USER ||--o{ LAB_ORDER : "creates"
     LAB_ORDER ||--o{ LAB_ORDER_ITEM : "contains"
     DIAGNOSTIC_TEST ||--o{ LAB_ORDER_ITEM : "defines"
     LAB_ORDER ||--o{ SAMPLE : "collects"
     BRANCH ||--o{ SAMPLE : "stores"
-    USER ||--o{ SAMPLE : "collectedBy"
+    USER ||--o{ SAMPLE : "collects"
     SAMPLE ||--o{ LAB_ORDER_ITEM : "shared by"
     LAB_ORDER_ITEM ||--o| DIAGNOSTIC_REPORT : "generates"
-    USER ||--o{ DIAGNOSTIC_REPORT : "enteredBy"
-    USER ||--o{ DIAGNOSTIC_REPORT : "approvedBy"
+    USER ||--o{ DIAGNOSTIC_REPORT : "enters"
+    USER ||--o{ DIAGNOSTIC_REPORT : "approves"
 
-    %% Finance & Billing
     PATIENT ||--o{ INVOICE : "billed"
     BRANCH ||--o{ INVOICE : "issues"
     APPOINTMENT ||--o| INVOICE : "bills"
     LAB_ORDER ||--o| INVOICE : "bills"
-    USER ||--o{ INVOICE : "createdBy"
-    INVOICE ||--o{ INVOICE_ITEM : "line items"
+    USER ||--o{ INVOICE : "creates"
+    INVOICE ||--o{ INVOICE_ITEM : "contains"
     DIAGNOSTIC_TEST ||--o{ INVOICE_ITEM : "references"
     INVOICE ||--o{ PAYMENT : "paid by"
     BRANCH ||--o{ PAYMENT : "collects"
-    USER ||--o{ PAYMENT : "receivedBy"
+    USER ||--o{ PAYMENT : "receives"
     INVOICE ||--o{ REFUND : "refunded via"
     PAYMENT ||--o{ REFUND : "reverses"
     BRANCH ||--o{ REFUND : "processes"
-    USER ||--o{ REFUND : "requestedBy"
-    USER ||--o{ REFUND : "approvedBy"
+    USER ||--o{ REFUND : "requests"
+    USER ||--o{ REFUND : "approves"
 
-    %% Alerts & Accountability
     USER ||--o{ NOTIFICATION : "receives"
     PATIENT ||--o{ NOTIFICATION : "notified"
     USER ||--o{ AUDIT_LOG : "actor"
     BRANCH ||--o{ AUDIT_LOG : "scoped to"
 ```
 
-### Prisma Enums (20)
-`UserRole`, `UserStatus`, `Gender`, `DayOfWeek`, `ScheduleExceptionType`, `AppointmentStatus`, `QueueStatus`, `QueuePriority`, `LabOrderStatus`, `LabPriority`, `SampleStatus`, `ReportStatus`, `InvoiceStatus`, `PaymentMethod`, `PaymentStatus`, `RefundStatus`, `NotificationChannel`, `NotificationType`, `NotificationStatus`, `AuditAction`
+<details>
+<summary><strong>View all 20 Prisma Enums</strong></summary>
+
+`UserRole` · `UserStatus` · `Gender` · `DayOfWeek` · `ScheduleExceptionType` · `AppointmentStatus` · `QueueStatus` · `QueuePriority` · `LabOrderStatus` · `LabPriority` · `SampleStatus` · `ReportStatus` · `InvoiceStatus` · `PaymentMethod` · `PaymentStatus` · `RefundStatus` · `NotificationChannel` · `NotificationType` · `NotificationStatus` · `AuditAction`
+
+</details>
+
+---
+
+## Role-Based Access Matrix
+
+| Role | Created Via | Key Permissions |
+| --- | --- | --- |
+| `SUPER_ADMIN` | Startup seed (`.env`) | Full system access across all branches, create/delete `ADMIN` |
+| `ADMIN` | `POST /api/v1/auth/staff` *(SUPER_ADMIN only)* | Manage branches, doctors, staff, dashboard, audit logs |
+| `DOCTOR` | `POST /api/v1/doctors` *(admin)* | Own schedules, exceptions, appointments, queue, medical records, treating-patient reports |
+| `RECEPTIONIST` | `POST /api/v1/auth/staff` *(admin)* | Walk-in patients, bookings, check-ins, live queue, schedule overrides, invoices & payments |
+| `LAB_TECHNICIAN` | `POST /api/v1/auth/staff` *(admin)* | Lab orders, sample barcodes, draft/submit reports, upload report files *(cannot self-approve)* |
+| `LAB_MANAGER` | `POST /api/v1/auth/staff` *(admin)* | Manage diagnostic test catalog + review, approve & publish lab reports |
+| `ACCOUNTANT` | `POST /api/v1/auth/staff` *(admin)* | Invoices, payments, refund approvals *(cannot self-approve)*, financial & dashboard summaries |
+| `PATIENT` | `POST /api/v1/auth/register` *(public)* | Own profile, appointments, live queue ETA, approved report downloads, invoices & notifications |
+
+---
+
+## Security, Concurrency & Reliability
+
+- **Zero Double-Booking:** `Appointment.activeSlotKey` holds `"${doctorId}:${branchId}:${YYYY-MM-DD}:${startTime}"` while active and `NULL` on cancel/reschedule/no-show. PostgreSQL enforces uniqueness on non-null values even under concurrent requests (`P2002` → `409 Conflict`).
+- **Optimistic Concurrency Locking:** Integer `version` column on `Appointment`, `LabOrder`, `LabOrderItem`, `DiagnosticReport`, and `Invoice` catches conflicting simultaneous edits with `409 Conflict`.
+- **Separation of Duties:** Report enterers cannot approve their own reports; refund requesters cannot approve their own refunds (`SUPER_ADMIN` exempt).
+- **Private Report Storage:** Files are saved to `<UPLOAD_DIR>/private/reports/` (never exposed via `express.static`), with UUID filenames, strict MIME + extension allowlists, path-traversal protection (`resolveSafeUploadPath`), automatic cleanup on DB errors, and `ACCESS_SENSITIVE` audit logging on every download.
+- **Branch Isolation:** Staff assigned to a `branchId` are restricted to their own branch across appointments, queues, lab orders, samples, reports, and billing. Staff with `branchId = null` can float across branches.
+- **Token Security & Revocation:** `HS256` JWT pinning, `httpOnly` refresh cookies (`sameSite: "none"` + `secure: true` in production for cross-domain deploys), SHA-256 refresh-token revocation on logout, and single-use password-reset tokens invalidated automatically via a password-hash suffix (`pwdTag`).
+- **Rate Limiting & Safe Errors:** Per-IP rate limiting (`15 req / 15 min` on auth routes, `300 req / 15 min` on `/api/v1`), Helmet headers, CORS allowlist, Zod validation, fail-fast DB startup check (`SELECT 1`), and production-safe error responses that hide stack traces and DB internals.
+
+---
+
+## API Reference (71 Routes)
+
+Interactive docs with **Try It Out** are available at [**`/api/docs`**](https://mediflowapi.apponislam.top/api/docs). Import [**`/api/docs/openapi.json`**](https://mediflowapi.apponislam.top/api/docs/openapi.json) directly into Postman.
+
+<details>
+<summary><strong>Expand complete endpoint table (all 11 modules)</strong></summary>
+
+### System
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/` | Public | Dark botanical MediFlow status page |
+| `GET` | `/health` | Public | Live health check |
+| `GET` | `/api/docs` | Public | Interactive Swagger UI |
+| `GET` | `/api/docs/openapi.json` | Public | OpenAPI 3.0.3 spec |
+
+### Auth (`/api/v1/auth`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/register` | Public | Forces `PATIENT` + creates unified MRN *(rate-limited)* |
+| `POST` | `/login` | Public | Returns access JWT + `httpOnly` refresh cookie *(rate-limited)* |
+| `GET` / `POST` | `/verify-email` | Public | Verifies email token |
+| `POST` | `/resend-verification` | Public | Resends verification email *(rate-limited)* |
+| `POST` | `/refresh-token` | Public | Rejects revoked tokens *(rate-limited)* |
+| `POST` | `/forgot-password` | Public | Enumeration-safe single-use reset link *(rate-limited)* |
+| `POST` | `/reset-password` | Public | Resets password & invalidates token *(rate-limited)* |
+| `GET` | `/verify-new-email` | Public | Confirms email update |
+| `GET` | `/me` | Auth | Current user profile |
+| `POST` | `/logout` | Auth | Revokes refresh token & clears cookie |
+| `PATCH` | `/profile` | Auth | Update own name/phone |
+| `POST` | `/change-password` | Auth | Change password |
+| `POST` | `/update-email` | Auth | Request email change |
+| `DELETE` | `/me` | Auth | Soft-deactivate own account |
+| `GET` | `/staff` | Auth | `SUPER_ADMIN`, `ADMIN` — list staff from DB |
+| `POST` | `/staff` | Auth | `SUPER_ADMIN`, `ADMIN` — create staff (`ADMIN` requires `SUPER_ADMIN`) |
+| `DELETE` | `/:userId` | Auth | `SUPER_ADMIN`, `ADMIN` (`ADMIN` cannot delete `ADMIN`/`SUPER_ADMIN`) |
+
+### Branches (`/api/v1/branches`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/` | Opt-Auth | Active only for public; `?includeInactive=true` requires admin |
+| `GET` | `/:id` | Public | Branch details |
+| `GET` | `/:id/summary` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` |
+| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN` (`code` auto-generates if omitted) |
+| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
+
+### Patients (`/api/v1/patients`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/me` | Auth | `PATIENT` |
+| `GET` | `/` | Auth | Staff — global search across branches |
+| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST` — duplicate guard |
+| `GET` | `/:id` | Auth | Staff + owning `PATIENT` (logs `ACCESS_SENSITIVE`) |
+| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST`, owning `PATIENT` |
+
+### Doctors (`/api/v1/doctors`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/` | Public | Search/filter active doctors & schedules |
+| `GET` | `/:id` | Public | Doctor profile, schedules & upcoming exceptions |
+| `GET` | `/:id/slots` | Public | Available slots (`?branchId=&date=YYYY-MM-DD`) |
+| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN` — creates `User` + `Doctor` atomically |
+| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
+| `POST` | `/:id/schedules` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` *(own only)* |
+| `POST` | `/:id/exceptions` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` *(auto-notifies patients)* |
+
+### Appointments (`/api/v1/appointments`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST`, `PATIENT` (`activeSlotKey` lock) |
+| `GET` | `/` | Auth | Auto-scoped for `PATIENT` & `DOCTOR` |
+| `GET` | `/:id` | Auth | Branch/owner checked |
+| `PATCH` | `/:id/cancel` | Auth | Releases `activeSlotKey` |
+| `POST` | `/:id/reschedule` | Auth | Atomic cancel + new slot reservation |
+| `PATCH` | `/:id/check-in` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST` (assigns `QueueEntry`) |
+| `PATCH` | `/:id/status` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` (`version` check) |
+| `PUT` | `/:id/medical-record` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` *(own patients)* |
+
+### Live Queue (`/api/v1/queue`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/live` | Opt-Auth | Masks patient names/codes on public views |
+| `GET` | `/me` | Auth | `PATIENT` — serial, patients ahead & ETA |
+| `PATCH` | `/:id/status` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` (branch checked) |
+
+### Diagnostics (`/api/v1/diagnostics`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/tests` | Public | Active test catalog |
+| `POST` | `/tests` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_MANAGER` |
+| `GET` | `/my-reports` | Auth | `PATIENT` — approved/published reports |
+| `POST` | `/orders` | Auth | Lab order with `unitPrice` snapshots |
+| `GET` | `/orders/:orderId` | Auth | Branch/owner checked *(blocks `ACCOUNTANT`)* |
+| `POST` | `/orders/:orderId/samples` | Auth | Shared barcode sample creation |
+| `PATCH` | `/samples/:sampleId/status` | Auth | Sample lifecycle update |
+| `PUT` | `/order-items/:itemId/report` | Auth | Enter/submit lab report |
+| `POST` | `/reports/:reportId/file` | Auth | Private file upload (`multipart/form-data`, field `file`) |
+| `PATCH` | `/reports/:reportId/review` | Auth | Approve/reject/revise *(enterer ≠ approver)* |
+| `GET` | `/reports/:reportId/download` | Auth | Owning patient / treating doctor / branch lab staff *(logs `ACCESS_SENSITIVE`)* |
+
+### Billing (`/api/v1/billing`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/summary` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` |
+| `POST` | `/invoices` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `RECEPTIONIST` |
+| `GET` | `/invoices` | Auth | Auto-scoped for `PATIENT` |
+| `GET` | `/invoices/:id` | Auth | Branch/owner checked |
+| `POST` | `/invoices/:id/payments` | Auth | Partial/full payment (`idempotencyKey`, overpayment guard) |
+| `POST` | `/invoices/:id/refunds` | Auth | Refund request (`idempotencyKey`, balance guard) |
+| `PATCH` | `/refunds/:refundId/review` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` *(requester ≠ approver)* |
+
+### Notifications (`/api/v1/notifications`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/` | Auth | Own notifications + `meta.unreadCount` |
+| `PATCH` | `/read-all` | Auth | Mark all own notifications read |
+| `PATCH` | `/:id/read` | Auth | Mark single own notification read |
+
+### Dashboard (`/api/v1/dashboard`) & Audit Logs (`/api/v1/audit-logs`)
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/dashboard/overview` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` (KPIs + branch breakdown) |
+| `GET` | `/audit-logs` | Auth | `SUPER_ADMIN`, `ADMIN` — append-only, filterable |
+| `GET` | `/audit-logs/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
+
+</details>
 
 ---
 
@@ -409,231 +619,68 @@ erDiagram
 ```text
 mediflow-backend/
 ├── prisma/
-│   └── schema.prisma              # 20 models, 20 enums (PostgreSQL, Prisma 7)
+│   ├── schema.prisma              # 20 models, 20 enums (PostgreSQL, Prisma 7)
+│   └── migrations/                # Versioned SQL migrations
 ├── public/
-│   └── index.html                 # Branded API status page (#134a42 / #faf9f6)
+│   └── index.html                 # Dark botanical status page
 ├── src/
-│   ├── app.ts                     # Express app, Helmet, CORS, /health, /uploads/public
-│   ├── server.ts                  # DB startup ping (SELECT 1), admin seed, graceful shutdown
+│   ├── app.ts                     # Express app, Helmet, CORS, rate limit, /api/docs, /health
+│   ├── server.ts                  # SELECT 1 startup check, idempotent seeds, graceful shutdown
+│   ├── docs/openapi.json          # OpenAPI 3.0.3 spec (1-to-1 with all 71 routes)
 │   ├── app/
-│   │   ├── config/index.ts        # Zod-validated environment configuration
-│   │   ├── lib/prisma.ts          # Singleton PrismaClient (@prisma/adapter-pg)
-│   │   ├── middlewares/
-│   │   │   ├── auth.ts            # Required JWT verification + DB status/role check
-│   │   │   ├── checkAuth.ts       # Optional JWT verification (public/masked views)
-│   │   │   ├── authorized.ts      # Role-based access control (UserRole[])
-│   │   │   ├── validateRequest.ts # Zod validation + applies parsed output
-│   │   │   └── upload.ts          # Private report upload & safe path helpers
+│   │   ├── config/index.ts        # Zod-validated env config
+│   │   ├── lib/
+│   │   │   ├── prisma.ts          # Singleton PrismaClient (@prisma/adapter-pg)
+│   │   │   ├── branchAccess.ts    # Branch isolation guard for assigned staff
+│   │   │   └── tokenRevocation.ts # SHA-256 refresh token revocation store
+│   │   ├── middlewares/           # auth, checkAuth, authorized, validateRequest, rateLimit, upload
 │   │   ├── routes/index.ts        # Central /api/v1 router
-│   │   └── modules/
-│   │       ├── auth/              # Controllers, services, routes, validation, seed
-│   │       ├── branch/            # Multi-branch CRUD & analytics summary
-│   │       ├── patient/           # Unified global patient records
-│   │       ├── doctor/            # Doctors, weekly schedules, emergency exceptions, slots
-│   │       ├── appointment/       # Slot-locked booking, cancel, reschedule, check-in, records
-│   │       ├── queue/             # Live serial board, patient ETA, call/advance queue
-│   │       ├── diagnostic/        # Tests, orders, samples, private report upload/download
-│   │       ├── billing/           # Invoices, discounts, partial payments, refunds, summary
-│   │       ├── notification/      # Per-user in-app notifications
-│   │       └── auditLog/          # Read-only, append-only accountability logs
-│   ├── errors/
-│   │   ├── ApiError.ts
-│   │   ├── globalErrorhandler.ts  # Production-safe error responses
-│   │   ├── handlePrismaError.ts   # P1000–P2034 & adapter-pg error mapping
-│   │   ├── handleZodError.ts
-│   │   └── notFound.ts
-│   ├── types/
-│   │   ├── error.ts
-│   │   └── global.d.ts            # Express Request.user typing
-│   └── utils/
-│       ├── catchAsync.ts
-│       ├── emailTemplates.ts      # Branded HTML emails with XSS escaping
-│       ├── jwtHelper.ts
-│       ├── nodemailer.ts
-│       ├── sendMail.ts            # Supports NODEMAILER & RESEND (fetch)
-│       └── sendResponse.ts        # Standardized { success, message, data, meta }
+│   │   └── modules/               # auth, branch, patient, doctor, appointment, queue,
+│   │                              # diagnostic, billing, notification, dashboard, auditLog
+│   ├── errors/                    # ApiError, globalErrorhandler, handlePrismaError, handleZodError, notFound
+│   ├── types/                     # error.ts, global.d.ts
+│   └── utils/                     # catchAsync, emailTemplates, jwtHelper, nodemailer, sendMail, sendResponse
+├── tests/
+│   ├── app.test.ts                # HTTP integration tests (health, docs, 401/400/404/429, private uploads)
+│   └── security.test.ts           # Unit tests (revocation, branch scoping, traversal, Prisma/Zod errors)
 ├── prisma.config.ts
 ├── tsconfig.json
-├── .env.example
-└── .gitignore
+└── .env.example
 ```
 
 ---
 
-## Complete API Reference (58 Routes + Health & Status)
+## Quick Start (Local Setup)
 
-All API routes are prefixed with `/api/v1`.
-
-### System
-| Method | Path | Access | Description |
-| --- | --- | --- | --- |
-| `GET` | `/` | Public | Branded MediFlow status page |
-| `GET` | `/health` | Public | Health check (`status`, `environment`, `timestamp`) |
-
-### Authentication & Identity (`/api/v1/auth`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `POST` | `/register` | Public | Always creates `PATIENT` + unified `Patient` record |
-| `POST` | `/login` | Public | Issues access token + `httpOnly` refresh cookie |
-| `GET` / `POST` | `/verify-email` | Public | Verifies email JWT token |
-| `POST` | `/resend-verification` | Public | Resends email verification link |
-| `POST` | `/refresh-token` | Public | Refreshes access token |
-| `POST` | `/forgot-password` | Public | Sends single-use 15m reset link (enumeration-safe) |
-| `POST` | `/reset-password` | Public | Resets password & auto-invalidates token |
-| `GET` | `/verify-new-email` | Public | Confirms email update token |
-| `GET` | `/me` | Auth | Current user with branch/patient/doctor summary |
-| `POST` | `/logout` | Auth | Clears refresh cookie |
-| `PATCH` | `/profile` | Auth | Update `name` / `phone` |
-| `POST` | `/change-password` | Auth | Change password (verifies current) |
-| `POST` | `/update-email` | Auth | Request email change (requires password) |
-| `DELETE` | `/me` | Auth | Soft-deactivate own account |
-| `POST` | `/staff` | Auth | `SUPER_ADMIN`, `ADMIN` *(only `SUPER_ADMIN` can create `ADMIN`)* |
-| `DELETE` | `/:userId` | Auth | `SUPER_ADMIN`, `ADMIN` *(`ADMIN` cannot delete `ADMIN`/`SUPER_ADMIN`)* |
-
-### Branches (`/api/v1/branches`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/` | Optional Auth | Public sees active only; `?includeInactive=true` requires admin |
-| `GET` | `/:id` | Public | Branch details |
-| `GET` | `/:id/summary` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` |
-| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN` |
-| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
-
-### Patients (`/api/v1/patients`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/me` | Auth | `PATIENT` |
-| `GET` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST`, `LAB_TECHNICIAN`, `LAB_MANAGER`, `ACCOUNTANT` |
-| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST` |
-| `GET` | `/:id` | Auth | Staff + owning `PATIENT` (logs `ACCESS_SENSITIVE`) |
-| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST`, owning `PATIENT` |
-
-### Doctors & Schedules (`/api/v1/doctors`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/` | Public | Search/filter active doctors & schedules |
-| `GET` | `/:id` | Public | Doctor profile, schedules & upcoming exceptions |
-| `GET` | `/:id/slots` | Public | Available slots (`?branchId=...&date=YYYY-MM-DD`) |
-| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN` |
-| `PATCH` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
-| `POST` | `/:id/schedules` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` *(own only)* |
-| `POST` | `/:id/exceptions` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` *(auto-notifies patients)* |
-
-### Appointments & Medical Records (`/api/v1/appointments`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `POST` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST`, `PATIENT` |
-| `GET` | `/` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST`, `PATIENT` *(scoped)* |
-| `GET` | `/:id` | Auth | Staff + owning `PATIENT` / assigned `DOCTOR` |
-| `PATCH` | `/:id/cancel` | Auth | Releases `activeSlotKey` for immediate rebooking |
-| `POST` | `/:id/reschedule` | Auth | Atomic cancel + new slot reservation linked via `rescheduledFromId` |
-| `PATCH` | `/:id/check-in` | Auth | `SUPER_ADMIN`, `ADMIN`, `RECEPTIONIST` *(creates `QueueEntry`)* |
-| `PATCH` | `/:id/status` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` |
-| `PUT` | `/:id/medical-record` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` *(own patients)* |
-
-### Live Queue (`/api/v1/queue`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/live` | Optional Auth | Masks patient names/codes unless staff or owning patient |
-| `GET` | `/me` | Auth | `PATIENT` *(own serial, patients ahead, ETA)* |
-| `PATCH` | `/:id/status` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST` |
-
-### Diagnostics, Samples & Private Reports (`/api/v1/diagnostics`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/tests` | Public | Active test catalog |
-| `POST` | `/tests` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_MANAGER` |
-| `GET` | `/my-reports` | Auth | `PATIENT` *(published/approved reports with `downloadUrl`)* |
-| `POST` | `/orders` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `RECEPTIONIST`, `LAB_TECHNICIAN`, `LAB_MANAGER` |
-| `GET` | `/orders/:orderId` | Auth | Same + owning `PATIENT` *(blocks `ACCOUNTANT`)* |
-| `POST` | `/orders/:orderId/samples` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_TECHNICIAN`, `LAB_MANAGER` |
-| `PATCH` | `/samples/:sampleId/status` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_TECHNICIAN`, `LAB_MANAGER` |
-| `PUT` | `/order-items/:itemId/report` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_TECHNICIAN`, `LAB_MANAGER` |
-| `POST` | `/reports/:reportId/file` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_TECHNICIAN`, `LAB_MANAGER` *(private upload)* |
-| `PATCH` | `/reports/:reportId/review` | Auth | `SUPER_ADMIN`, `ADMIN`, `LAB_MANAGER` *(enterer ≠ approver)* |
-| `GET` | `/reports/:reportId/download` | Auth | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `LAB_TECHNICIAN`, `LAB_MANAGER`, owning `PATIENT` *(logs `ACCESS_SENSITIVE`)* |
-
-### Billing, Payments & Refunds (`/api/v1/billing`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/summary` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` |
-| `POST` | `/invoices` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `RECEPTIONIST` |
-| `GET` | `/invoices` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `RECEPTIONIST`, `PATIENT` *(scoped)* |
-| `GET` | `/invoices/:id` | Auth | Staff + owning `PATIENT` |
-| `POST` | `/invoices/:id/payments` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `RECEPTIONIST` |
-| `POST` | `/invoices/:id/refunds` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT`, `RECEPTIONIST` |
-| `PATCH` | `/refunds/:refundId/review` | Auth | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTANT` *(requester ≠ approver)* |
-
-### Notifications (`/api/v1/notifications`)
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/` | Auth | Own notifications + `meta.unreadCount` |
-| `PATCH` | `/read-all` | Auth | Mark all own notifications read |
-| `PATCH` | `/:id/read` | Auth | Mark single own notification read |
-
-### Audit Logs (`/api/v1/audit-logs`) — Append-Only
-| Method | Path | Access | Roles |
-| --- | --- | --- | --- |
-| `GET` | `/` | Auth | `SUPER_ADMIN`, `ADMIN` *(filterable & paginated)* |
-| `GET` | `/:id` | Auth | `SUPER_ADMIN`, `ADMIN` |
-
----
-
-## Security & Reliability Highlights
-
-- **Zero double-booking:** `Appointment.activeSlotKey` (`UNIQUE`) holds `"${doctorId}:${branchId}:${YYYY-MM-DD}:${startTime}"` while active and `NULL` when cancelled/rescheduled/no-show. PostgreSQL allows multiple `NULL`s in a unique index, preventing race-condition double bookings without blocking rebooking.
-- **Optimistic concurrency locking:** `version` field on `Appointment`, `LabOrder`, `LabOrderItem`, `DiagnosticReport`, and `Invoice` catches conflicting simultaneous edits with `409 Conflict`.
-- **Separation of duties:** Lab technicians cannot approve reports they entered; staff cannot approve refund requests they submitted (`SUPER_ADMIN` exempt).
-- **Private diagnostic file storage:** Reports are saved to `<UPLOAD_DIR>/private/reports/` with UUID filenames, strict MIME + extension checks, path-traversal protection (`resolveSafeUploadPath`), automatic cleanup on DB errors/replacements, and authenticated streaming (`res.download`) with `ACCESS_SENSITIVE` audit logging. Only `<UPLOAD_DIR>/public/` is exposed statically.
-- **Idempotency & deduplication:** `idempotencyKey` on `Payment` & `Refund`; `dedupeKey` on `Notification`.
-- **Password & token safety:** `bcrypt` hashing, explicit Prisma `select` excluding `password`, `HS256` JWT pinning, and single-use password-reset tokens invalidated automatically via a password-hash suffix (`pwdTag`).
-- **Fail-fast DB check:** `server.ts` runs `SELECT 1` after `prisma.$connect()` because Prisma 7's PG driver adapter connects lazily.
-- **Production-safe errors:** `globalErrorhandler.ts` hides stack traces, raw SQL/Prisma details, and internal errors outside `development`.
-
----
-
-## Local Setup
-
-### 1. Prerequisites
-- Node.js `v22+` (tested on `v24.13.0`)
-- PostgreSQL `14+` running locally (or hosted)
-
-### 2. Install & configure
 ```powershell
+# 1. Install dependencies
 npm install
+
+# 2. Configure environment
 copy .env.example .env
-```
-
-Update `.env` with your PostgreSQL credentials (note: default PostgreSQL username is usually `postgres`, **not** `postgresql`), strong random JWT secrets, and `INITIAL_ADMIN_PASSWORD`:
-
-```powershell
-# Generate a strong secret:
+# Generate strong JWT secrets:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
 
-### 3. Generate Prisma client & run migrations
-```powershell
+# 3. Generate Prisma client & apply migrations
 npm run prisma:generate
 npm run prisma:migrate
-```
 
-### 4. Start the server
-```powershell
-# Development (auto-restart with visible logs)
+# 4. Run development server (auto-seeds admin, 4 branches & 12 demo staff/doctors)
 npm run dev
 
-# Production build & start
+# 5. Production build & start
 npm run build
 npm start
 ```
 
-Verify it's live:
-- Status page: `http://localhost:5000/`
-- Health check: `http://localhost:5000/health`
+> **Tip:** PostgreSQL's default superuser username is usually `postgres` (not `postgresql`).
 
 ---
 
 ## Environment Variables
+
+<details>
+<summary><strong>Expand environment variables table</strong></summary>
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -642,35 +689,83 @@ Verify it's live:
 | `PORT` | No | `5000` | HTTP server port |
 | `SERVER_URL` | No | `http://localhost:5000` | Public backend URL |
 | `DATABASE_URL` | **Yes** | — | PostgreSQL connection string |
-| `REDIS_URL` | No | — | Optional Redis URL (for BullMQ / Socket.IO scaling) |
+| `REDIS_URL` | No | — | Optional Redis URL (for future BullMQ / Socket.IO scaling) |
 | `BCRYPT_SALT_ROUNDS` | No | `12` | `bcrypt` cost factor (`4`–`16`) |
 | `CLIENT_URL` | No | `http://localhost:3000` | Frontend origin for CORS & email links |
 | `UPLOAD_DIR` | No | `uploads` | Root directory for private & public uploads |
-| `MAX_REPORT_SIZE_MB` | No | `10` | Max diagnostic report file size (MB) |
-| `MAX_IMAGE_SIZE_MB` | No | `5` | Max public image file size (MB) |
+| `MAX_REPORT_SIZE_MB` | No | `10` | Max diagnostic report size (MB) |
+| `MAX_IMAGE_SIZE_MB` | No | `5` | Max public image size (MB) |
 | `JWT_ACCESS_SECRET` | **Yes** | — | Access token signing secret (min 16 chars) |
 | `JWT_ACCESS_EXPIRE` | No | `1d` | Access token TTL |
 | `JWT_REFRESH_SECRET` | **Yes** | — | Refresh token signing secret (min 16 chars) |
 | `JWT_REFRESH_EXPIRE` | No | `30d` | Refresh token TTL |
-| `JWT_PASSWORD_RESET_SECRET` | **Yes** | — | Action token signing secret (verify/reset/email update) |
+| `JWT_PASSWORD_RESET_SECRET` | **Yes** | — | Action token signing secret |
 | `MAIL` | No | `NODEMAILER` | `NODEMAILER` \| `RESEND` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | No | — | SMTP settings when `MAIL=NODEMAILER` |
-| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | No | — | Resend settings when `MAIL=RESEND` |
-| `INITIAL_ADMIN_NAME` / `EMAIL` / `PASSWORD` / `PHONE` | No | — | Seeds initial `SUPER_ADMIN` on startup if no admin exists |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | No | — | SMTP config when `MAIL=NODEMAILER` |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | No | — | Resend config when `MAIL=RESEND` |
+| `INITIAL_ADMIN_NAME` / `EMAIL` / `PASSWORD` / `PHONE` | No | — | Seeds initial `SUPER_ADMIN` on startup |
+| `DEMO_SEED_PASSWORD` | No | `Demo@1234` | Password for seeded demo staff/doctors |
+
+</details>
 
 ---
 
-## Known Limitations & Future Improvements
+## Demo Accounts
 
-- **Real-time WebSocket push:** `socket.io` is installed; live queue updates and in-app notifications currently work via REST polling and can be upgraded to Socket.IO room broadcasts.
-- **Background email/reminder queue:** `bullmq` & `ioredis` are installed; emails currently send fire-and-forget and can be moved to retryable BullMQ workers.
-- **Branch-scoped staff permissions:** Operational staff roles (`RECEPTIONIST`, `LAB_TECHNICIAN`, `ACCOUNTANT`) currently have role-level access across branches (supporting floating staff). Adding strict `branchId` scoping is straightforward for single-branch deployments.
-- **Cloud object storage:** Diagnostic reports currently store securely on local disk (`uploads/private/reports/`); swap `upload.ts` to S3/R2 signed URLs for horizontally scaled cloud deployments.
-- **Automated tests & OpenAPI docs:** Add Jest/Vitest integration tests (focusing on concurrent slot booking, partial payment math, and RBAC) and Swagger/OpenAPI spec generation.
-- **Demo data:** All sample patient, appointment, and diagnostic data must remain fictional.
+Startup automatically seeds **4 demo branches** (`MediFlow Dhanmondi`, `Mirpur`, `Uttara`, `Chattogram` — auto-generated codes `MED-01` to `MED-04`) and **12 active, email-verified accounts**.
+
+Default password: **`Demo@1234`** *(all data is fictional)*
+
+| Role | Name | Email | Branch |
+| --- | --- | --- | --- |
+| `SUPER_ADMIN` | *(from `.env`)* | `INITIAL_ADMIN_EMAIL` | All branches |
+| `ADMIN` | Farhan Karim | `admin@mediflow.com` | All branches |
+| `RECEPTIONIST` | Tasnia Ahmed | `reception@mediflow.com` | All branches (floating) |
+| `ACCOUNTANT` | Sabbir Hossain | `accountant@mediflow.com` | All branches (floating) |
+| `LAB_MANAGER` | Dr. Mahbub Alam | `labmanager@mediflow.com` | All branches (floating) |
+| `DOCTOR` | Dr. Nadia Islam | `dr.dhanmondi@mediflow.com` | Dhanmondi *(Cardiology)* |
+| `LAB_TECHNICIAN` | Rafiqul Islam | `lab.dhanmondi@mediflow.com` | Dhanmondi |
+| `DOCTOR` | Dr. Kamrul Hasan | `dr.mirpur@mediflow.com` | Mirpur *(Internal Medicine)* |
+| `LAB_TECHNICIAN` | Nusrat Jahan | `lab.mirpur@mediflow.com` | Mirpur |
+| `DOCTOR` | Dr. Shirin Akter | `dr.uttara@mediflow.com` | Uttara *(Pediatrics)* |
+| `LAB_TECHNICIAN` | Mehedi Hasan | `lab.uttara@mediflow.com` | Uttara |
+| `DOCTOR` | Dr. Tanvir Chowdhury | `dr.chattogram@mediflow.com` | Chattogram *(Orthopedics)* |
+| `LAB_TECHNICIAN` | Farzana Yasmin | `lab.chattogram@mediflow.com` | Chattogram |
+| `PATIENT` | *(self-service)* | Register via `/api/v1/auth/register` | Global MRN |
+
+---
+
+## Automated Testing
+
+```powershell
+npm test
+```
+
+Runs Node.js's built-in `node:test` runner via `tsx` — **14 passed, 0 failed**:
+- `GET /health`, `GET /api/docs`, `GET /api/docs/openapi.json`
+- Unknown route `404` envelope & private upload path blocked (`404`)
+- `401` enforcement across protected routes
+- Zod `400` validation & top-level refinement path handling
+- `429` rate limiting on auth endpoints
+- Refresh-token SHA-256 hashing & revocation
+- Branch isolation enforcement (`ensureBranchAccess`)
+- Path-traversal protection (`resolveSafeUploadPath`)
+- Prisma error mapping (`P1000`, `P2002` `activeSlotKey`/`idempotencyKey`, `P2025`, `P2034`)
+
+---
+
+## Known Limitations & Roadmap
+
+- **WebSocket real-time push:** Upgrade live queue & notifications from REST polling to `socket.io` room broadcasts.
+- **Background job queues:** Move fire-and-forget emails to retryable `bullmq` workers (and add SMS/push channels).
+- **Live payment gateway:** Add Stripe Checkout / SSLCommerz sandbox webhooks alongside the existing PostgreSQL ledger.
+- **Forced first-login password change:** Add `mustChangePassword` on `User` for admin-created doctor/staff accounts.
+- **Lab order listing endpoint:** Add paginated `GET /api/v1/diagnostics/orders` alongside single-order lookup and `my-reports`.
+- **Cloud object storage:** Replace local private disk storage with S3/R2 presigned URLs for horizontal scaling.
+- **DB concurrency integration tests:** Add dedicated test-DB suites simulating simultaneous double-booking and partial-payment races.
 
 ---
 
 ## License
 
-ISC — Built for the **MediFlow** Healthcare & Diagnostic Center platform.
+Copyright (c) 2026 **Appon Islam** — Licensed under the **ISC License**.

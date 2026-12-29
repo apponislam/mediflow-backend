@@ -12,7 +12,7 @@
         "prisma:migrate": "prisma migrate dev"
     },
     "keywords": [],
-    "author": "",
+    "author": "Appon Islam",
     "license": "ISC",
     "type": "commonjs",
     "dependencies": {

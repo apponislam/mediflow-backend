@@ -15,7 +15,16 @@ import openapiSpec from "./docs/openapi.json";
 const app: Application = express();
 
 const allowedOrigins = Array.from(
-    new Set([config.client_url, "http://localhost:3000"].filter(Boolean))
+    new Set(
+        [
+            config.client_url,
+            config.server_url,
+            "https://mediflow.apponislam.top",
+            "https://mediflowapi.apponislam.top",
+            "http://localhost:3000",
+            "http://localhost:5000",
+        ].filter(Boolean)
+    )
 );
 
 const corsOptions = {

@@ -11,6 +11,10 @@
       "description": "Current server (works locally and in production)"
     },
     {
+      "url": "https://mediflowapi.apponislam.top",
+      "description": "Live API (Cloudflare Tunnel)"
+    },
+    {
       "url": "http://localhost:5000",
       "description": "Local development server"
     }
