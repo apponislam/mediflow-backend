@@ -28,6 +28,7 @@ router.post("/update-email", auth, validateRequest(authValidation.updateEmailSch
 router.delete("/me", auth, authControllers.deleteAccount);
 
 // Admin only routes
+router.get("/staff", auth, authorize(["SUPER_ADMIN", "ADMIN"]), authControllers.getStaff);
 router.post(
     "/staff",
     auth,

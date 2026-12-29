@@ -552,6 +552,56 @@ const verifyNewEmail = async (token: string, ipAddress?: string) => {
     return updated;
 };
 
+const getStaffUsers = async (query: {
+    role?: string;
+    branchId?: string;
+    status?: string;
+    search?: string;
+    page?: string;
+    limit?: string;
+}) => {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const where = {
+        isDeleted: false,
+        role: query.role
+            ? (query.role as AuthUser["role"])
+            : { not: "PATIENT" as const },
+        ...(query.branchId && { branchId: query.branchId }),
+        ...(query.status && { status: query.status as AuthUser["status"] }),
+        ...(query.search && {
+            OR: [
+                { name: { contains: query.search, mode: "insensitive" as const } },
+                { email: { contains: query.search, mode: "insensitive" as const } },
+                { phone: { contains: query.search, mode: "insensitive" as const } },
+            ],
+        }),
+    };
+
+    const [users, total] = await Promise.all([
+        prisma.user.findMany({
+            where,
+            skip,
+            take: limit,
+            orderBy: { createdAt: "desc" },
+            select: {
+                ...safeUserSelect,
+                branch: { select: { id: true, name: true, code: true } },
+            },
+        }),
+        prisma.user.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+        data: users,
+        meta: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 },
+    };
+};
+
 const createStaffUser = async (data: CreateStaffInput, actor: AuthUser, ipAddress?: string) => {
     if (data.role === "ADMIN" && actor.role !== "SUPER_ADMIN") {
         throw new ApiError(httpStatus.FORBIDDEN, "Only a SUPER_ADMIN can create ADMIN accounts.");
@@ -636,6 +686,7 @@ export const authServices = {
     changePassword,
     requestEmailUpdate,
     verifyNewEmail,
+    getStaffUsers,
     createStaffUser,
     deleteUser,
 };

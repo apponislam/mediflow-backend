@@ -3,7 +3,10 @@ import type { AuthUser } from "../../../types/global";
 import { ensureBranchAccess } from "../../lib/branchAccess";
 import prisma from "../../lib/prisma";
 
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional();
+const dateSchema = z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional();
 
 const roundMoney = (val: number) => Math.round(val * 100) / 100;
 
@@ -14,35 +17,13 @@ const getOverview = async (query: { branchId?: string; date?: string }, actor: A
     }
 
     const parsedDate = dateSchema.safeParse(query.date);
-    const dateStr = (parsedDate.success && parsedDate.data) ? parsedDate.data : new Date().toISOString().slice(0, 10);
+    const dateStr = parsedDate.success && parsedDate.data ? parsedDate.data : new Date().toISOString().slice(0, 10);
     const dayStart = new Date(dateStr);
     const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
 
     const branchFilter = branchId ? { branchId } : {};
 
-    const [
-        activeBranches,
-        doctors,
-        patients,
-        staff,
-        auditEvents,
-        appointmentsToday,
-        activeQueueToday,
-        pendingLabOrders,
-        readyLabOrders,
-        pendingReports,
-        pendingRefunds,
-        paymentsToday,
-        allPayments,
-        allRefunds,
-        outstanding,
-        branches,
-        branchAppointments,
-        branchLabOrders,
-        branchPaymentsToday,
-        branchOutstanding,
-        recentAuditLogs,
-    ] = await Promise.all([
+    const [activeBranches, doctors, patients, staff, auditEvents, appointmentsToday, activeQueueToday, pendingLabOrders, readyLabOrders, pendingReports, pendingRefunds, paymentsToday, allPayments, allRefunds, outstanding, branches, branchAppointments, branchLabOrders, branchPaymentsToday, branchOutstanding, recentAuditLogs] = await Promise.all([
         prisma.branch.count({ where: { isActive: true, ...(branchId && { id: branchId }) } }),
         prisma.doctor.count({
             where: {

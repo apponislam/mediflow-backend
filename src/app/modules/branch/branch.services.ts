@@ -9,8 +9,31 @@ import { branchValidation } from "./branch.validation";
 type CreateBranchInput = z.infer<typeof branchValidation.createBranchSchema>;
 type UpdateBranchInput = z.infer<typeof branchValidation.updateBranchSchema>;
 
+export const generateUniqueBranchCode = async (name: string): Promise<string> => {
+    const prefix =
+        name
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .toUpperCase()
+            .slice(0, 3)
+            .padEnd(3, "X") || "BRN";
+
+    for (let num = 1; num <= 999; num++) {
+        const candidate = `${prefix}-${String(num).padStart(2, "0")}`;
+        const existing = await prisma.branch.findUnique({
+            where: { code: candidate },
+            select: { id: true },
+        });
+        if (!existing) {
+            return candidate;
+        }
+    }
+
+    throw new ApiError(httpStatus.INTERNAL_SERVER_ERROR, "Could not generate a unique branch code.");
+};
+
 const createBranch = async (data: CreateBranchInput, actor: AuthUser, ipAddress?: string) => {
-    const branch = await prisma.branch.create({ data });
+    const code = data.code || (await generateUniqueBranchCode(data.name));
+    const branch = await prisma.branch.create({ data: { ...data, code } });
 
     await auditLogServices.createAuditLog({
         userId: actor.id,

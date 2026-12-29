@@ -209,6 +209,18 @@ const deleteAccount = catchAsync(async (req: Request, res: Response) => {
     });
 });
 
+const getStaff = catchAsync(async (req: Request, res: Response) => {
+    const result = await authServices.getStaffUsers(req.query as Record<string, string>);
+
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,
+        message: "Staff accounts retrieved successfully.",
+        data: result.data,
+        meta: result.meta,
+    });
+});
+
 const createStaff = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) {
         throw new ApiError(httpStatus.UNAUTHORIZED, "Authentication required.");
@@ -255,6 +267,7 @@ export const authControllers = {
     updateEmail,
     verifyNewEmail,
     deleteAccount,
+    getStaff,
     createStaff,
     deleteUserByAdmin,
 };
